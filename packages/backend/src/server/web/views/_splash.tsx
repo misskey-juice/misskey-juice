@@ -12,7 +12,8 @@ export function Splash(props: {
 
 	return (
 		<div id="splash">
-			<div id="tty"></div>
+			{/* 起動ログは英語で固定(ページの言語の判定・自動翻訳の対象から外す) */}
+			<div id="tty" lang="en" translate="no"></div>
 			<img id="splashIcon" src={props.icon || '/static-assets/splash.png'} />
 			{splashText != null ? <span id="splashText" safe>{splashText}</span> : null}
 			<div id="splashSpinner">
