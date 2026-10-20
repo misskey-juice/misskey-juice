@@ -9619,6 +9619,10 @@ export interface Locale extends ILocale {
              * BPM計測ウィジェット(タップ・タイムラインや通知の速さでBPMを測り、メトロノームを鳴らせる)
              */
             "bpmWidget": string;
+            /**
+             * Webの検索窓を、タイムライン上部やウィジェットに置ける(MFMの「○○ 検索」と同じ検索エンジンを使う)
+             */
+            "webSearch": string;
         };
         /**
          * どういう経路で実装されたか
@@ -12326,6 +12330,10 @@ export interface Locale extends ILocale {
          * BPM計測
          */
         "bpm": string;
+        /**
+         * Web検索
+         */
+        "webSearch": string;
     };
     "_widgetOptions": {
         /**
@@ -17710,7 +17718,7 @@ export interface Locale extends ILocale {
          */
         "mfmSearchEngine": string;
         /**
-         * 「○○ 検索」の検索窓で、検索ボタンを押したときに開く検索エンジンです。この設定は自分の画面だけに反映されます。
+         * 「○○ 検索」の検索窓や、タイムライン上部・ウィジェットの検索で、検索ボタンを押したときに開く検索エンジンです。この設定は自分の画面だけに反映されます。
          */
         "mfmSearchEngineCaption": string;
         /**
@@ -17897,6 +17905,10 @@ export interface Locale extends ILocale {
          * ホーム・鍵・DMの投稿を出さない
          */
         "onlyPublicInTimeline": string;
+        /**
+         * タイムライン上部にWeb検索を表示する
+         */
+        "showFixedWebSearch": string;
         /**
          * {n}件選択中
          */

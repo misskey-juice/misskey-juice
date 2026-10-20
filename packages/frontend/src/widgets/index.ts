@@ -39,6 +39,7 @@ export default function(app: App) {
 	app.component('WidgetFavorites', defineAsyncComponent(() => import('./WidgetFavorites.vue')));
 	app.component('WidgetEarthquake', defineAsyncComponent(() => import('./WidgetEarthquake.vue')));
 	app.component('WidgetBpm', defineAsyncComponent(() => import('./WidgetBpm.vue')));
+	app.component('WidgetWebSearch', defineAsyncComponent(() => import('./WidgetWebSearch.vue')));
 }
 
 // 連合関連のウィジェット（連合無効時に隠す）
@@ -83,6 +84,7 @@ export const widgets = [
 	'favorites',
 	'earthquake',
 	'bpm',
+	'webSearch',
 
 	...federationWidgets,
 ] as const;

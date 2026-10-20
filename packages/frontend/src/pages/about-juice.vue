@@ -265,6 +265,7 @@ const features = [
 	{ icon: 'ti ti-stethoscope', text: i18n.ts._aboutJuice._features.federationDiagnosis },
 	{ icon: 'ti ti-door-enter', text: i18n.ts._aboutJuice._features.entrance },
 	{ icon: 'ti ti-metronome', text: i18n.ts._aboutJuice._features.bpmWidget },
+	{ icon: 'ti ti-input-search', text: i18n.ts._aboutJuice._features.webSearch },
 ];
 
 // JUICE: この一覧に載っている機能が、どういう経路で実装されたかをざっくり示す

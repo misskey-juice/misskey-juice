@@ -2518,6 +2518,7 @@ _aboutJuice:
     federationDiagnosis: "連合しているサーバーとの連合の診断(DNS・HTTPS・NodeInfo・WebFinger・署名付きの取得・inboxを順に確かめ、署名の鍵の種類も見られる)"
     entrance: "JUICEのエントランス(ユーザー・オンライン・つながっているサーバーの数、タイムライン、人気を一覧できるウェルカムページ。本家のエントランスと切り替え可能)"
     bpmWidget: "BPM計測ウィジェット(タップ・タイムラインや通知の速さでBPMを測り、メトロノームを鳴らせる)"
+    webSearch: "Webの検索窓を、タイムライン上部やウィジェットに置ける(MFMの「○○ 検索」と同じ検索エンジンを使う)"
   route: "どういう経路で実装されたか"
   _route:
     base: "本家Misskey"
@@ -3232,6 +3233,7 @@ _widgets:
   earthquake: "地震情報"
 
   bpm: "BPM計測"
+  webSearch: "Web検索"
 _widgetOptions:
   showHeader: "ヘッダーを表示"
   transparent: "背景を透明にする"
@@ -4693,7 +4695,7 @@ _juice:
   bulkReviewDone: "{n}件を処理しました"
   bulkReviewFailed: "{n}件は処理できませんでした:"
   mfmSearchEngine: "MFMの検索で使う検索エンジン"
-  mfmSearchEngineCaption: "「○○ 検索」の検索窓で、検索ボタンを押したときに開く検索エンジンです。この設定は自分の画面だけに反映されます。"
+  mfmSearchEngineCaption: "「○○ 検索」の検索窓や、タイムライン上部・ウィジェットの検索で、検索ボタンを押したときに開く検索エンジンです。この設定は自分の画面だけに反映されます。"
   mfmSearchEngineCustom: "カスタム"
   mfmSearchEngineCustomUrl: "検索URL"
   mfmSearchEngineCustomUrlCaption: "検索する言葉を入れる場所に {query} と書きます。"
@@ -4740,6 +4742,7 @@ _juice:
   addNickname: "ニックネームを設定"
   localOnlyInHomeTimeline: "ローカルユーザーの投稿だけ表示"
   onlyPublicInTimeline: "ホーム・鍵・DMの投稿を出さない"
+  showFixedWebSearch: "タイムライン上部にWeb検索を表示する"
   nSelected: "{n}件選択中"
   midiPlayerTooLarge: "このMIDIファイルはサイズが大きいため再生できません({size} / 上限{limit})。過度に密集したノートを含むファイル(いわゆる黒MIDI等)による負荷を防ぐための制限です。"
   midiPlayerParseError: "このファイルを解析できませんでした。壊れているか、対応していない形式のMIDIファイルの可能性があります。"

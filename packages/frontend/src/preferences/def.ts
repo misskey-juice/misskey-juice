@@ -520,6 +520,10 @@ export const PREF_DEF = definePreferences({
 	showFixedPostFormInChannel: {
 		default: false,
 	},
+	// JUICE: タイムライン上部にWebの検索窓(MFMの「○○ 検索」と同じもの)を出す
+	showFixedWebSearch: {
+		default: false,
+	},
 	enableInfiniteScroll: {
 		default: true,
 	},

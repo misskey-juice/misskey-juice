@@ -2476,6 +2476,7 @@ _aboutJuice:
     federationDiagnosis: "與聯邦伺服器的聯邦診斷（依序檢查 DNS・HTTPS・NodeInfo・WebFinger・簽章取得・inbox，並可查看簽章金鑰類型）"
     entrance: "JUICE 入口頁（一覽使用者數・線上人數・已連線的伺服器數、時間軸和熱門貼文的歡迎頁面。可與原版入口頁切換）"
     bpmWidget: "BPM 測量小工具（透過點擊或時間軸・通知的速度測量 BPM，並可播放節拍器）"
+    webSearch: "可在時間軸上方或小工具中放置網頁搜尋框（使用與 MFM「○○ 搜尋」相同的搜尋引擎）"
   route: "實作的途徑"
   _route:
     base: "上游 Misskey"
@@ -3166,6 +3167,7 @@ _widgets:
   favorites: "我的最愛"
   earthquake: "地震資訊"
   bpm: "BPM 測量"
+  webSearch: "網頁搜尋"
 _widgetOptions:
   showHeader: "檢視標頭 "
   transparent: "使背景透明"
@@ -4570,7 +4572,7 @@ _juice:
   bulkReviewDone: "已處理 {n} 件"
   bulkReviewFailed: "有 {n} 件無法處理："
   mfmSearchEngine: "MFM 搜尋使用的搜尋引擎"
-  mfmSearchEngineCaption: "在「○○ 搜尋」搜尋框中按下搜尋按鈕時開啟的搜尋引擎。此設定僅對您自己的畫面生效。"
+  mfmSearchEngineCaption: "在「○○ 搜尋」搜尋框以及時間軸上方、小工具的搜尋中按下搜尋按鈕時開啟的搜尋引擎。此設定僅對您自己的畫面生效。"
   mfmSearchEngineCustom: "自訂"
   mfmSearchEngineCustomUrl: "搜尋 URL"
   mfmSearchEngineCustomUrlCaption: "在填入搜尋字詞的位置寫上 {query}。"
@@ -4617,6 +4619,7 @@ _juice:
   addNickname: "設定暱稱"
   localOnlyInHomeTimeline: "僅顯示本地使用者的貼文"
   onlyPublicInTimeline: "隱藏首頁、僅限追隨者與私訊貼文"
+  showFixedWebSearch: "在時間軸上方顯示網頁搜尋"
   nSelected: "已選取 {n} 項"
   midiPlayerTooLarge: "此 MIDI 檔案過大，無法播放（{size} / 上限 {limit}）。這是為防止包含過度密集音符的檔案（即所謂的黑樂譜等）造成負擔而設的限制。"
   midiPlayerParseError: "無法解析此檔案。檔案可能已損毀，或是不支援格式的 MIDI 檔案。"
