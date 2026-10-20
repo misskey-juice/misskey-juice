@@ -17562,6 +17562,22 @@ export interface Locale extends ILocale {
          */
         "customSplashTextLineTooLong": ParameterizedString<"n">;
         /**
+         * ページの<head>
+         */
+        "customHeadTagsTitle": string;
+        /**
+         * <head>に追加するタグ
+         */
+        "customHeadTags": string;
+        /**
+         * 全てのページの<head>に追加するタグです。サイトの所有確認やOGP(<meta property="og:type" content="website">など)に使えます。<meta>と<link>だけが反映され、それ以外のタグ(<script>など)は無視されます。ノートやユーザーのページなど、元から同じ名前のmetaを出しているページでは、そちらが優先されます。
+         */
+        "customHeadTagsDescription": string;
+        /**
+         * {max}文字までです。
+         */
+        "customHeadTagsTooLong": ParameterizedString<"max">;
+        /**
          * ウィジェットの表示位置
          */
         "widgetsSide": string;

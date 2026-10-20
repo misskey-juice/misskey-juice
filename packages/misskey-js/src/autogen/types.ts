@@ -12158,6 +12158,7 @@ export interface operations {
                             isDefault: boolean;
                         }[];
                         customSplashText: string[];
+                        customHeadTags: string;
                         followApprovalDefaultLocalSeconds: number;
                         followApprovalDefaultRemoteSeconds: number;
                         importApprovalRequiredTypes: ('following' | 'muting' | 'blocking' | 'userLists' | 'antennas')[];
@@ -12369,6 +12370,7 @@ export interface operations {
                         isDefault: boolean;
                     }[];
                     customSplashText?: string[];
+                    customHeadTags?: string;
                     followApprovalDefaultLocalSeconds?: number;
                     followApprovalDefaultRemoteSeconds?: number;
                     importApprovalRequiredTypes?: ('following' | 'muting' | 'blocking' | 'userLists' | 'antennas')[];

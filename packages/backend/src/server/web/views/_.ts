@@ -4,6 +4,7 @@
  */
 
 import type { Config } from '@/config.js';
+import type { CustomHeadTag } from '@/server/web/custom-head-tags.js';
 
 export const comment = `<!--
   _____ _         _
@@ -52,6 +53,8 @@ export type CommonData = MinimumCommonData & {
 	clientCtxJson?: string;
 	// JUICE: 起動時のスプラッシュ画面にロゴの下へランダム表示する、管理者設定可能な文言
 	customSplashText: string[];
+	// JUICE: 管理者がJUICE設定から<head>に足すタグ(<meta>・<link>だけ)
+	customHeadTags: CustomHeadTag[];
 };
 
 export type CommonPropsMinimum<T = Record<string, any>> = MinimumCommonData & T;

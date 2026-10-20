@@ -475,7 +475,26 @@ SPDX-License-Identifier: AGPL-3.0-only
 					</MkFolder>
 				</SearchMarker>
 
-				<MkButton primary :disabled="customSplashTextTooManyLines || customSplashTextTooLongLineCount > 0 || followApprovalDefaultInvalid" @click="save">{{ i18n.ts.save }}</MkButton>
+				<SearchMarker v-slot="slotProps">
+					<MkFolder :defaultOpen="slotProps.isParentOfTarget">
+						<template #label><SearchLabel>{{ i18n.ts._juice.customHeadTagsTitle }}</SearchLabel></template>
+
+						<div class="_gaps_m">
+							<SearchMarker>
+								<MkTextarea v-model="customHeadTags" code>
+									<template #label><SearchLabel>{{ i18n.ts._juice.customHeadTags }}</SearchLabel></template>
+									<template #caption>{{ i18n.ts._juice.customHeadTagsDescription }}</template>
+								</MkTextarea>
+								<div v-if="customHeadTagsTooLong" :class="$style.fieldError">
+									<i class="ti ti-exclamation-triangle" style="margin-right: 4px;"></i>
+									{{ i18n.tsx._juice.customHeadTagsTooLong({ max: CUSTOM_HEAD_TAGS_MAX_LENGTH }) }}
+								</div>
+							</SearchMarker>
+						</div>
+					</MkFolder>
+				</SearchMarker>
+
+				<MkButton primary :disabled="customSplashTextTooManyLines || customSplashTextTooLongLineCount > 0 || followApprovalDefaultInvalid || customHeadTagsTooLong" @click="save">{{ i18n.ts.save }}</MkButton>
 			</div>
 		</SearchMarker>
 	</div>
@@ -584,6 +603,11 @@ const followApprovalDefaultInvalid = computed(() => followApprovalDefaults.value
 const customSplashTextInput = ref(settings.customSplashText.join('\n'));
 const CUSTOM_SPLASH_TEXT_MAX_ITEMS = 20;
 const CUSTOM_SPLASH_TEXT_MAX_LENGTH = 256;
+// JUICE: 各ページの<head>に足すタグ(<meta>・<link>だけ反映される。上限はadmin/juice/update-settingsのparamDefと合わせている)
+const customHeadTags = ref(settings.customHeadTags);
+const CUSTOM_HEAD_TAGS_MAX_LENGTH = 8192;
+// サーバー側の文字数(maxLength)と同じく、絵文字などもコードポイントで1文字と数える
+const customHeadTagsTooLong = computed(() => [...customHeadTags.value].length > CUSTOM_HEAD_TAGS_MAX_LENGTH);
 const customSplashTextLines = computed(() => customSplashTextInput.value.split('\n').map(x => x.trim()).filter(x => x.length > 0));
 const customSplashTextTooManyLines = computed(() => customSplashTextLines.value.length > CUSTOM_SPLASH_TEXT_MAX_ITEMS);
 const customSplashTextTooLongLineCount = computed(() => customSplashTextLines.value.filter(x => x.length > CUSTOM_SPLASH_TEXT_MAX_LENGTH).length);
@@ -701,6 +725,7 @@ function save() {
 		contactFormRequireAuth: contactFormRequireAuth.value,
 		contactFormContentMaxLength: contactFormContentMaxLength.value,
 		customSplashText: customSplashTextLines.value,
+		customHeadTags: customHeadTags.value,
 		importApprovalRequiredTypes: importApprovalRequiredTypes.value,
 		followApprovalDefaultLocalSeconds: followApprovalDefaultSeconds('followApprovalDefaultLocalSeconds') ?? undefined,
 		followApprovalDefaultRemoteSeconds: followApprovalDefaultSeconds('followApprovalDefaultRemoteSeconds') ?? undefined,

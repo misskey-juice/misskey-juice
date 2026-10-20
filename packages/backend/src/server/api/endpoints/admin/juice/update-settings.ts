@@ -65,6 +65,8 @@ export const paramDef = {
 			maxItems: 20,
 			items: { type: 'string', maxLength: 256 },
 		},
+		// JUICE: 各ページの<head>に足すタグ(<meta>・<link>だけ反映する)
+		customHeadTags: { type: 'string', maxLength: 8192 },
 		followApprovalDefaultLocalSeconds: { type: 'integer', minimum: 0, maximum: FOLLOW_APPROVAL_DEFAULT_MAX_SECONDS },
 		followApprovalDefaultRemoteSeconds: { type: 'integer', minimum: 0, maximum: FOLLOW_APPROVAL_DEFAULT_MAX_SECONDS },
 		// JUICE: 運営の承認が要るインポートの種類
@@ -156,6 +158,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 			if (ps.contactFormContentMaxLength !== undefined) set.contactFormContentMaxLength = ps.contactFormContentMaxLength;
 			if (ps.contactFormCategories !== undefined) set.contactFormCategories = ps.contactFormCategories;
 			if (ps.customSplashText !== undefined) set.customSplashText = ps.customSplashText;
+			if (ps.customHeadTags !== undefined) set.customHeadTags = ps.customHeadTags;
 			if (ps.importApprovalRequiredTypes !== undefined) set.importApprovalRequiredTypes = ps.importApprovalRequiredTypes;
 			if (ps.followApprovalDefaultLocalSeconds !== undefined) set.followApprovalDefaultLocalSeconds = ps.followApprovalDefaultLocalSeconds;
 			if (ps.followApprovalDefaultRemoteSeconds !== undefined) set.followApprovalDefaultRemoteSeconds = ps.followApprovalDefaultRemoteSeconds;

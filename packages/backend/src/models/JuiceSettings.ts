@@ -62,6 +62,8 @@ export interface JuiceSettingsValue {
 	contactFormContentMaxLength?: number;
 	/** 起動時のスプラッシュ画面にロゴの下へランダム表示する文言一覧(misskey-tempuraのcustomSplashTextを参考) */
 	customSplashText?: string[];
+	/** 各ページの<head>に足すタグ(<meta>・<link>だけ。サイトの所有確認・OGPなど) */
+	customHeadTags?: string;
 	/**
 	 * @deprecated 2026.10.1から、本家の「新しいアカウントからのフォローを承認制にする」の既定値
 	 * (followApprovalDefaultLocalSeconds・followApprovalDefaultRemoteSeconds)に置き換えた。
@@ -335,6 +337,18 @@ export function resolveCustomSplashTextSettings(settings: JuiceSettingsValue): {
 } {
 	return {
 		customSplashText: settings.customSplashText ?? [],
+	};
+}
+
+/**
+ * jsonb には存在しないキーがありうるため、デフォルト値を解決してから返す。
+ * HtmlTemplateService・admin/juice/settingsの2箇所で共通利用する。
+ */
+export function resolveCustomHeadTagsSettings(settings: JuiceSettingsValue): {
+	customHeadTags: string;
+} {
+	return {
+		customHeadTags: settings.customHeadTags ?? '',
 	};
 }
 

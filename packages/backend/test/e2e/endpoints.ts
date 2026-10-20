@@ -1791,6 +1791,7 @@ describe('Endpoints', () => {
 					{ key: 'other', text: 'その他', enabled: true, order: 7, isDefault: false },
 				],
 				customSplashText: [],
+				customHeadTags: '',
 				followApprovalDefaultLocalSeconds: 0,
 				followApprovalDefaultRemoteSeconds: 0,
 				importApprovalRequiredTypes: ['following'],
