@@ -494,7 +494,27 @@ SPDX-License-Identifier: AGPL-3.0-only
 					</MkFolder>
 				</SearchMarker>
 
-				<MkButton primary :disabled="customSplashTextTooManyLines || customSplashTextTooLongLineCount > 0 || followApprovalDefaultInvalid || customHeadTagsTooLong" @click="save">{{ i18n.ts.save }}</MkButton>
+				<SearchMarker v-slot="slotProps">
+					<MkFolder :defaultOpen="slotProps.isParentOfTarget">
+						<template #label><SearchLabel>{{ i18n.ts._juice.channelFederationSettingsTitle }}</SearchLabel></template>
+
+						<div class="_gaps_m">
+							<SearchMarker>
+								<MkInput v-model="channelFederationTagPrefix" :spellcheck="false">
+									<template #label><SearchLabel>{{ i18n.ts._juice.channelFederationTagPrefix }}</SearchLabel></template>
+									<template #prefix>#</template>
+									<template #caption>{{ i18n.ts._juice.channelFederationTagPrefixDescription }}</template>
+								</MkInput>
+								<div v-if="!channelFederationTagPrefixValid" :class="$style.fieldError">
+									<i class="ti ti-exclamation-triangle" style="margin-right: 4px;"></i>
+									{{ i18n.ts._juice.channelFederationTagInvalid }}
+								</div>
+							</SearchMarker>
+						</div>
+					</MkFolder>
+				</SearchMarker>
+
+				<MkButton primary :disabled="customSplashTextTooManyLines || customSplashTextTooLongLineCount > 0 || followApprovalDefaultInvalid || customHeadTagsTooLong || !channelFederationTagPrefixValid" @click="save">{{ i18n.ts.save }}</MkButton>
 			</div>
 		</SearchMarker>
 	</div>
@@ -513,6 +533,7 @@ import MkSelect from '@/components/MkSelect.vue';
 import MkButton from '@/components/MkButton.vue';
 import * as os from '@/os.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
+import { isValidChannelFederationTagPrefix } from '@/utility/juice-channel-federation-tag.js';
 import { juicePublicSettingsCache } from '@/cache.js';
 import { FOLLOW_APPROVAL_MAX_SECONDS, FOLLOW_APPROVAL_UNIT_SECONDS, followApprovalPeriodFromSeconds, followApprovalPeriodToSeconds } from '@/utility/follow-approval.js';
 import type { FollowApprovalPeriodUnit } from '@/utility/follow-approval.js';
@@ -608,6 +629,9 @@ const customHeadTags = ref(settings.customHeadTags);
 const CUSTOM_HEAD_TAGS_MAX_LENGTH = 8192;
 // サーバー側の文字数(maxLength)と同じく、絵文字などもコードポイントで1文字と数える
 const customHeadTagsTooLong = computed(() => [...customHeadTags.value].length > CUSTOM_HEAD_TAGS_MAX_LENGTH);
+// JUICE: チャンネルの連合用のハッシュタグの前に付ける文字(英数字と_だけ、空でもよい)
+const channelFederationTagPrefix = ref(settings.channelFederationTagPrefix);
+const channelFederationTagPrefixValid = computed(() => isValidChannelFederationTagPrefix(channelFederationTagPrefix.value));
 const customSplashTextLines = computed(() => customSplashTextInput.value.split('\n').map(x => x.trim()).filter(x => x.length > 0));
 const customSplashTextTooManyLines = computed(() => customSplashTextLines.value.length > CUSTOM_SPLASH_TEXT_MAX_ITEMS);
 const customSplashTextTooLongLineCount = computed(() => customSplashTextLines.value.filter(x => x.length > CUSTOM_SPLASH_TEXT_MAX_LENGTH).length);
@@ -726,6 +750,7 @@ function save() {
 		contactFormContentMaxLength: contactFormContentMaxLength.value,
 		customSplashText: customSplashTextLines.value,
 		customHeadTags: customHeadTags.value,
+		channelFederationTagPrefix: channelFederationTagPrefix.value,
 		importApprovalRequiredTypes: importApprovalRequiredTypes.value,
 		followApprovalDefaultLocalSeconds: followApprovalDefaultSeconds('followApprovalDefaultLocalSeconds') ?? undefined,
 		followApprovalDefaultRemoteSeconds: followApprovalDefaultSeconds('followApprovalDefaultRemoteSeconds') ?? undefined,
@@ -751,7 +776,7 @@ function save() {
 		microsoftOauthClientId: oauthSettings.microsoft.clientId.value || null,
 		microsoftOauthClientSecret: oauthSettings.microsoft.clientSecret.value || null,
 	}).then(async () => {
-		// JUICE: 設定の画面が、新しい既定値(フォローの承認制など)をすぐ読むように
+		// JUICE: このブラウザの公開設定の覚えを捨てる(チャンネルの連合用のハッシュタグの前に付ける文字・フォローの承認制の既定値などを、すぐ反映する)
 		juicePublicSettingsCache.delete();
 		// JUICE: 保存した後の値を読み直す(許可するドメインは、サーバーが形の正しいものだけにそろえて保存する。
 		// 入れたものが保存されなかったときに気付けるよう、欄にも反映する)

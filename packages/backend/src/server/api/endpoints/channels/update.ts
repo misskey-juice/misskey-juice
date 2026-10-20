@@ -10,6 +10,9 @@ import { ChannelEntityService } from '@/core/entities/ChannelEntityService.js';
 import { DI } from '@/di-symbols.js';
 import { RoleService } from '@/core/RoleService.js';
 import { MAX_CHANNEL_PINNED_NOTES } from '@/const.js';
+import { normalizeChannelFederationTag } from '@/misc/juice-channel-federation-tag.js';
+import { JuiceSettingsService } from '@/core/JuiceSettingsService.js';
+import { resolveChannelFederationSettings } from '@/models/JuiceSettings.js';
 import { ApiError } from '../../error.js';
 
 export const meta = {
@@ -43,6 +46,13 @@ export const meta = {
 			code: 'NO_SUCH_FILE',
 			id: 'e86c14a4-0da2-4032-8df3-e737a04c7f3b',
 		},
+
+		// JUICE
+		invalidFederationTag: {
+			message: 'The federation tag can contain only alphanumeric characters and underscores (up to 50 characters).',
+			code: 'INVALID_FEDERATION_TAG',
+			id: '91cd214b-0484-48a1-9c0f-c50fa897adef',
+		},
 	},
 } as const;
 
@@ -65,6 +75,8 @@ export const paramDef = {
 		color: { type: 'string', minLength: 1, maxLength: 16, pattern: '^#(?:[0-9a-fA-F]{3}){1,2}$' },
 		isSensitive: { type: 'boolean', nullable: true },
 		allowRenoteToExternal: { type: 'boolean', nullable: true },
+		// JUICE: 連合用のハッシュタグ(#juice_channel_の後ろ)。空・nullにすると連合しなくなる
+		federationTag: { type: 'string', nullable: true, maxLength: 128 },
 	},
 	required: ['channelId'],
 } as const;
@@ -81,6 +93,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 		private channelEntityService: ChannelEntityService,
 
 		private roleService: RoleService,
+		private juiceSettingsService: JuiceSettingsService,
 	) {
 		super(meta, paramDef, async (ps, me) => {
 			const channel = await this.channelsRepository.findOneBy({
@@ -94,6 +107,13 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 			const iAmModerator = await this.roleService.isModerator(me);
 			if (channel.userId !== me.id && !iAmModerator) {
 				throw new ApiError(meta.errors.accessDenied);
+			}
+
+			// JUICE
+			const { channelFederationTagPrefix } = resolveChannelFederationSettings(await this.juiceSettingsService.fetch());
+			const federationTag = ps.federationTag !== undefined ? normalizeChannelFederationTag(ps.federationTag, channelFederationTagPrefix) : undefined;
+			if (ps.federationTag !== undefined && federationTag === undefined) {
+				throw new ApiError(meta.errors.invalidFederationTag);
 			}
 
 			// eslint:disable-next-line:no-unnecessary-initializer
@@ -120,6 +140,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 				...(banner ? { bannerId: banner.id } : {}),
 				...(typeof ps.isSensitive === 'boolean' ? { isSensitive: ps.isSensitive } : {}),
 				...(typeof ps.allowRenoteToExternal === 'boolean' ? { allowRenoteToExternal: ps.allowRenoteToExternal } : {}),
+				...(federationTag !== undefined ? { federationTag } : {}), // JUICE
 			});
 
 			return await this.channelEntityService.pack(channel.id, me);

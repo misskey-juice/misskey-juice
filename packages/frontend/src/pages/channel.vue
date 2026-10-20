@@ -34,6 +34,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 		</div>
 		<div v-if="channel && tab === 'timeline'" class="_gaps">
 			<MkInfo v-if="channel.isArchived" warn>{{ i18n.ts.thisChannelArchived }}</MkInfo>
+			<!-- JUICE: 連合用のハッシュタグを設定したチャンネルは、投稿がほかのサーバーにも届くことを知らせる -->
+			<MkInfo v-if="channel.federationTag != null && !channel.isArchived">{{ i18n.tsx._juice.channelFederatedInfo({ tag: channelFederationHashtag(federationTagPrefix, channel.federationTag) }) }}</MkInfo>
 
 			<!-- スマホ・タブレットの場合、キーボードが表示されると投稿が見づらくなるので、デスクトップ場合のみ自動でフォーカスを当てる -->
 			<MkPostForm v-if="$i && prefer.r.showFixedPostFormInChannel.value" :channel="channel" class="post-form _panel" fixed :autofocus="deviceKind === 'desktop'"/>
@@ -92,6 +94,7 @@ import MkInput from '@/components/MkInput.vue';
 import { prefer } from '@/preferences.js';
 import MkNote from '@/components/MkNote.vue';
 import MkInfo from '@/components/MkInfo.vue';
+import { channelFederationHashtag, useChannelFederationTagPrefix } from '@/utility/juice-channel-federation-tag.js';
 import MkFoldableSection from '@/components/MkFoldableSection.vue';
 import { isSupportShare } from '@/utility/navigator.js';
 import { copyToClipboard } from '@/utility/copy-to-clipboard.js';
@@ -109,6 +112,8 @@ const props = defineProps<{
 const tab = ref('overview');
 
 const channel = ref<Misskey.entities.Channel | null>(null);
+// JUICE: 連合用のハッシュタグの前に付ける文字(管理者が決める)
+const federationTagPrefix = useChannelFederationTagPrefix();
 const favorited = ref(false);
 const searchQuery = ref('');
 const searchPaginator = shallowRef();

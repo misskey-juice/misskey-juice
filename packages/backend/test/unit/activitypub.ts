@@ -646,6 +646,51 @@ describe('ActivityPub', () => {
 				}
 			});
 		});
+
+		// JUICE: 連合用のハッシュタグを付けて連合したチャンネルの投稿のうち、センシティブなチャンネルのものは、ほかのサーバーで隠してもらう
+		describe('チャンネルの投稿', () => {
+			const channelNote = (channelId: string | null) => ({
+				id: genAidx(Date.now()),
+				userId: 'author',
+				text: 'hello\n\n#juice_channel_test',
+				cw: null,
+				visibility: 'public',
+				visibleUserIds: [],
+				mentions: [],
+				mentionedRemoteUsers: '[]',
+				tags: ['juice_channel_test'],
+				emojis: [],
+				fileIds: [],
+				isNovel: false,
+				isAIGenerated: false,
+				hasPoll: false,
+				replyId: null,
+				renoteId: null,
+				lang: null,
+				localOnly: false,
+				channelId,
+			} as unknown as MiNote);
+
+			const mockChannelSensitive = (isSensitive: boolean) => {
+				const repo = (rendererService as unknown as { channelsRepository: { exists: unknown } }).channelsRepository;
+				return vi.spyOn(repo as { exists: (...args: unknown[]) => unknown }, 'exists').mockResolvedValue(isSensitive);
+			};
+
+			test('センシティブなチャンネルの投稿はsensitiveにする', async () => {
+				mockChannelSensitive(true);
+				const rendered = await rendererService.renderNote(channelNote('channel1'), false);
+				assert.strictEqual(rendered.sensitive, true);
+				assert.ok((rendered.tag as { type: string; name?: string }[]).some(t => t.type === 'Hashtag' && t.name === '#juice_channel_test'));
+			});
+
+			test('センシティブでないチャンネル・チャンネルの外の投稿はそのまま', async () => {
+				const spy = mockChannelSensitive(false);
+				assert.strictEqual((await rendererService.renderNote(channelNote('channel1'), false)).sensitive, false);
+				spy.mockClear();
+				assert.strictEqual((await rendererService.renderNote(channelNote(null), false)).sensitive, false);
+				assert.strictEqual(spy.mock.calls.length, 0);
+			});
+		});
 	});
 
 	describe('Featured', () => {

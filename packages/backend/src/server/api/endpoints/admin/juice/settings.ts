@@ -7,7 +7,7 @@ import { Injectable } from '@nestjs/common';
 import { Endpoint } from '@/server/api/endpoint-base.js';
 import { JuiceSettingsService } from '@/core/JuiceSettingsService.js';
 import { DisposableEmailDomainService } from '@/core/DisposableEmailDomainService.js';
-import { resolveSignupApprovalSettings, resolveExploreOtherServersSettings, resolveEmailSettings, resolveEmojiRequestSettings, resolveAvatarDecorationRequestSettings, resolveRankingSettings, resolveRelayTimelineSettings, resolveMediaTimelineSettings, resolveLatexSettings, resolveReactionPiggybackSettings, resolveContactFormSettings, resolveCustomSplashTextSettings, resolveFollowApprovalDefaultSettings, resolveImportApprovalSettings, resolveReportCategorySettings, resolveEmailAliasSettings, resolveDisposableEmailSettings, resolveAiGeneratedFallbackCwSettings, resolveNovelFallbackCwSettings, resolveOauthLoginSettings, resolveMidiPlayerSettings, resolveDrawRoomSettings, resolveRemoteAvatarDecorationSettings, resolveDrawRoomLimitSettings, resolveCustomHeadTagsSettings } from '@/models/JuiceSettings.js';
+import { resolveSignupApprovalSettings, resolveExploreOtherServersSettings, resolveEmailSettings, resolveEmojiRequestSettings, resolveAvatarDecorationRequestSettings, resolveRankingSettings, resolveRelayTimelineSettings, resolveMediaTimelineSettings, resolveLatexSettings, resolveReactionPiggybackSettings, resolveContactFormSettings, resolveCustomSplashTextSettings, resolveFollowApprovalDefaultSettings, resolveImportApprovalSettings, resolveReportCategorySettings, resolveEmailAliasSettings, resolveDisposableEmailSettings, resolveAiGeneratedFallbackCwSettings, resolveNovelFallbackCwSettings, resolveOauthLoginSettings, resolveMidiPlayerSettings, resolveDrawRoomSettings, resolveRemoteAvatarDecorationSettings, resolveDrawRoomLimitSettings, resolveCustomHeadTagsSettings, resolveChannelFederationSettings } from '@/models/JuiceSettings.js';
 
 export const meta = {
 	tags: ['admin'],
@@ -140,6 +140,10 @@ export const meta = {
 				items: { type: 'string', optional: false, nullable: false },
 			},
 			customHeadTags: {
+				type: 'string',
+				optional: false, nullable: false,
+			},
+			channelFederationTagPrefix: {
 				type: 'string',
 				optional: false, nullable: false,
 			},
@@ -314,6 +318,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 				...resolveContactFormSettings(settings),
 				...resolveCustomSplashTextSettings(settings),
 				...resolveCustomHeadTagsSettings(settings),
+				...resolveChannelFederationSettings(settings),
 				...resolveFollowApprovalDefaultSettings(settings),
 				...resolveImportApprovalSettings(settings),
 				...resolveReportCategorySettings(settings),

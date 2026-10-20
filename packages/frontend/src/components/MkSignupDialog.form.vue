@@ -140,6 +140,7 @@ const props = withDefaults(defineProps<{
 		followApprovalDefaultLocalSeconds: 0,
 		followApprovalDefaultRemoteSeconds: 0,
 		importApprovalRequiredTypes: [],
+		channelFederationTagPrefix: 'juice_channel_',
 	}),
 });
 

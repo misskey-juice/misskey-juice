@@ -64,6 +64,8 @@ export interface JuiceSettingsValue {
 	customSplashText?: string[];
 	/** 各ページの<head>に足すタグ(<meta>・<link>だけ。サイトの所有確認・OGPなど) */
 	customHeadTags?: string;
+	/** チャンネルの連合用のハッシュタグの前に付ける文字(既定はjuice_channel_。英数字と_だけ、空でもよい) */
+	channelFederationTagPrefix?: string;
 	/**
 	 * @deprecated 2026.10.1から、本家の「新しいアカウントからのフォローを承認制にする」の既定値
 	 * (followApprovalDefaultLocalSeconds・followApprovalDefaultRemoteSeconds)に置き換えた。
@@ -349,6 +351,22 @@ export function resolveCustomHeadTagsSettings(settings: JuiceSettingsValue): {
 } {
 	return {
 		customHeadTags: settings.customHeadTags ?? '',
+	};
+}
+
+export const DEFAULT_CHANNEL_FEDERATION_TAG_PREFIX = 'juice_channel_';
+
+/**
+ * jsonb には存在しないキーがありうるため、デフォルト値を解決してから返す。
+ * チャンネルの連合用のハッシュタグを付ける処理(NoteCreateService・channels/create・update)と、
+ * admin/juice/settings・juice/public-settingsで共通利用する。
+ */
+export function resolveChannelFederationSettings(settings: JuiceSettingsValue): {
+	channelFederationTagPrefix: string;
+} {
+	const value = settings.channelFederationTagPrefix;
+	return {
+		channelFederationTagPrefix: typeof value === 'string' && /^[A-Za-z0-9_]{0,50}$/.test(value) ? value : DEFAULT_CHANNEL_FEDERATION_TAG_PREFIX,
 	};
 }
 

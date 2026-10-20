@@ -1792,6 +1792,7 @@ describe('Endpoints', () => {
 				],
 				customSplashText: [],
 				customHeadTags: '',
+				channelFederationTagPrefix: 'juice_channel_',
 				followApprovalDefaultLocalSeconds: 0,
 				followApprovalDefaultRemoteSeconds: 0,
 				importApprovalRequiredTypes: ['following'],
@@ -2944,6 +2945,7 @@ describe('Endpoints', () => {
 				midiPlayerMaxSize: 500 * 1024,
 				drawRoomEnabled: true,
 				drawRoomMaxRoomMegabytes: 256,
+				channelFederationTagPrefix: 'juice_channel_',
 				followApprovalDefaultLocalSeconds: 0,
 				followApprovalDefaultRemoteSeconds: 0,
 			});

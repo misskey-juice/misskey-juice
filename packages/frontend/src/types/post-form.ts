@@ -14,6 +14,7 @@ export interface PostFormProps {
 		color: string;
 		isSensitive: boolean;
 		allowRenoteToExternal: boolean;
+		federationTag: string | null; // JUICE
 		userId: string | null;
 	} | null;
 	mention?: Misskey.entities.User;

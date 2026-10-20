@@ -67,6 +67,8 @@ export const paramDef = {
 		},
 		// JUICE: 各ページの<head>に足すタグ(<meta>・<link>だけ反映する)
 		customHeadTags: { type: 'string', maxLength: 8192 },
+		// JUICE: チャンネルの連合用のハッシュタグの前に付ける文字(英数字と_だけ、空でもよい)。変えると、これからの投稿に付くタグが変わる
+		channelFederationTagPrefix: { type: 'string', maxLength: 50, pattern: '^[A-Za-z0-9_]*$' },
 		followApprovalDefaultLocalSeconds: { type: 'integer', minimum: 0, maximum: FOLLOW_APPROVAL_DEFAULT_MAX_SECONDS },
 		followApprovalDefaultRemoteSeconds: { type: 'integer', minimum: 0, maximum: FOLLOW_APPROVAL_DEFAULT_MAX_SECONDS },
 		// JUICE: 運営の承認が要るインポートの種類
@@ -159,6 +161,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 			if (ps.contactFormCategories !== undefined) set.contactFormCategories = ps.contactFormCategories;
 			if (ps.customSplashText !== undefined) set.customSplashText = ps.customSplashText;
 			if (ps.customHeadTags !== undefined) set.customHeadTags = ps.customHeadTags;
+			if (ps.channelFederationTagPrefix !== undefined) set.channelFederationTagPrefix = ps.channelFederationTagPrefix;
 			if (ps.importApprovalRequiredTypes !== undefined) set.importApprovalRequiredTypes = ps.importApprovalRequiredTypes;
 			if (ps.followApprovalDefaultLocalSeconds !== undefined) set.followApprovalDefaultLocalSeconds = ps.followApprovalDefaultLocalSeconds;
 			if (ps.followApprovalDefaultRemoteSeconds !== undefined) set.followApprovalDefaultRemoteSeconds = ps.followApprovalDefaultRemoteSeconds;

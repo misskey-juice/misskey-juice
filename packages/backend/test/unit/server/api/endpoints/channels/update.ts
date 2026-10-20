@@ -10,6 +10,7 @@ import type { ChannelsRepository, DriveFilesRepository, MiChannel } from '@/mode
 import type { MiLocalUser } from '@/models/User.js';
 import type { ChannelEntityService } from '@/core/entities/ChannelEntityService.js';
 import type { RoleService } from '@/core/RoleService.js';
+import type { JuiceSettingsService } from '@/core/JuiceSettingsService.js'; // JUICE
 
 describe('channels/update pinned notes', () => {
 	const channelId = 'channel1';
@@ -24,7 +25,10 @@ describe('channels/update pinned notes', () => {
 		channels.findOneBy.mockResolvedValue(mock<MiChannel>({ id: channelId, userId: owner.id }));
 		const roles = mock<RoleService>();
 		roles.isModerator.mockResolvedValue(false);
-		endpoint = new ChannelsUpdate(channels, mock<DriveFilesRepository>(), mock<ChannelEntityService>(), roles);
+		// JUICE: 連合用のハッシュタグの前に付ける文字を読むので、JuiceSettingsService も渡す
+		const juiceSettings = mock<JuiceSettingsService>();
+		juiceSettings.fetch.mockResolvedValue({});
+		endpoint = new ChannelsUpdate(channels, mock<DriveFilesRepository>(), mock<ChannelEntityService>(), roles, juiceSettings);
 	});
 
 	test('accepts a list at the limit without changing its order', async () => {
