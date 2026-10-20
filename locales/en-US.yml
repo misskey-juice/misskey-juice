@@ -4682,6 +4682,7 @@ _juice:
   latexEnabled: "Enable LaTeX (math formula) rendering"
   latexEnabledCaption: "When disabled, math formulas in notes and elsewhere will not be formatted, and the source will be shown as-is as code."
   localOnlyInHomeTimeline: "Show only local users' notes"
+  onlyPublicInTimeline: "Hide home, followers-only, and direct notes"
   mediaTimeline: "Media timeline"
   mediaTimelineEnabled: "Enable the media timeline"
   mediaTimelineEnabledCaption: "A timeline that collects only notes with attached files, displayed as a grid. When disabled, the timeline entry point will be unavailable."

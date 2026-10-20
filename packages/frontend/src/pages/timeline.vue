@@ -12,7 +12,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<MkPostForm v-if="prefer.r.showFixedPostForm.value" :class="$style.postForm" class="_panel" fixed style="margin-bottom: var(--MI-margin);"/>
 		<MkStreamingNotesTimeline
 			ref="tlComponent"
-			:key="src + withRenotes + effectiveWithReplies + effectiveOnlyFiles + withSensitive + localOnly + onlyNovel + relayTimelineFilter.join(',') + mediaTimelineSrc + ($i ? $i.filteredLanguages.join(',') + $i.excludeOwnNotesFromLanguageFilter : '')"
+			:key="src + withRenotes + effectiveWithReplies + effectiveOnlyFiles + withSensitive + localOnly + onlyNovel + onlyPublic + relayTimelineFilter.join(',') + mediaTimelineSrc + ($i ? $i.filteredLanguages.join(',') + $i.excludeOwnNotesFromLanguageFilter : '')"
 			:class="$style.tl"
 			:src="(src === 'media' ? mediaTimelineSrc : src.split(':')[0]) as (BasicTimelineType | 'list' | 'relay')"
 			:list="src.split(':')[1]"
@@ -23,6 +23,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			:onlyFiles="effectiveOnlyFiles"
 			:localOnly="localOnly"
 			:onlyNovel="onlyNovel"
+			:onlyPublic="(src === 'home' || src === 'social') && onlyPublic"
 			:pixelfedMode="src === 'media'"
 			:sound="true"
 		/>
@@ -220,6 +221,12 @@ const onlyNovel = computed<boolean>({
 	set: (x) => saveTlFilter('onlyNovel', x),
 });
 
+// JUICE: ホーム・ソーシャルタイムラインに、ホーム・鍵・DMの投稿を出さない
+const onlyPublic = computed<boolean>({
+	get: () => store.r.tl.value.filter.onlyPublic,
+	set: (x) => saveTlFilter('onlyPublic', x),
+});
+
 const showFixedPostForm = prefer.model('showFixedPostForm');
 
 async function chooseList(ev: PointerEvent): Promise<void> {
@@ -364,6 +371,17 @@ const headerActions = computed<PageHeaderItem[]>(() => {
 					icon: 'ti ti-planet',
 					text: i18n.ts._juice.localOnlyInHomeTimeline,
 					ref: localOnly,
+					badge: true,
+				});
+			}
+
+			// JUICE: ホーム・ソーシャルタイムラインに、ホーム・鍵・DMの投稿を出さない
+			if (src.value === 'home' || src.value === 'social') {
+				menuItems.push({
+					type: 'switch',
+					icon: 'ti ti-world',
+					text: i18n.ts._juice.onlyPublicInTimeline,
+					ref: onlyPublic,
 					badge: true,
 				});
 			}

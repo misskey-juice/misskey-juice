@@ -96,6 +96,8 @@ const props = withDefaults(defineProps<{
 	localOnly?: boolean;
 	// JUICE: 「小説」フラグが付いた投稿だけに絞り込む
 	onlyNovel?: boolean;
+	// JUICE: ホーム・ソーシャルタイムラインに、ホーム・鍵・DMの投稿を出さない
+	onlyPublic?: boolean;
 	// JUICE: メディアタイムライン表示中か(PixelFed風の見た目に切り替える)。呼び出し元のtimeline.vueでは
 	// このコンポーネント自身のsrcが実際のタイムライン種別('home'等)になり'media'にはならないため、
 	// 別途boolean propとして渡してもらう
@@ -107,6 +109,7 @@ const props = withDefaults(defineProps<{
 	onlyFiles: false,
 	localOnly: false,
 	onlyNovel: false,
+	onlyPublic: false,
 	sound: false,
 	customSound: null,
 	pixelfedMode: false,
@@ -136,6 +139,7 @@ if (props.src === 'antenna') {
 			withFiles: props.onlyFiles ? true : undefined,
 			localOnly: props.localOnly,
 			onlyNovel: props.onlyNovel,
+			onlyPublic: props.onlyPublic,
 		})),
 		useShallowRef: true,
 	}));
@@ -156,6 +160,7 @@ if (props.src === 'antenna') {
 			withReplies: props.withReplies,
 			withFiles: props.onlyFiles ? true : undefined,
 			onlyNovel: props.onlyNovel,
+			onlyPublic: props.onlyPublic,
 		})),
 		useShallowRef: true,
 	}));
@@ -363,6 +368,7 @@ function connectChannel() {
 			withFiles: props.onlyFiles ? true : undefined,
 			onlyNovel: props.onlyNovel,
 			localOnly: props.localOnly,
+			onlyPublic: props.onlyPublic,
 		});
 		connections.main = stream.useChannel('main');
 		connections.homeTimeline.on('note', prepend);
@@ -380,6 +386,7 @@ function connectChannel() {
 			withReplies: props.withReplies,
 			withFiles: props.onlyFiles ? true : undefined,
 			onlyNovel: props.onlyNovel,
+			onlyPublic: props.onlyPublic,
 		});
 		connections.hybridTimeline.on('note', prepend);
 	} else if (props.src === 'global') {
@@ -443,7 +450,7 @@ if (store.s.realtimeMode) {
 	connectChannel();
 }
 
-watch(() => [props.list, props.antenna, props.channel, props.role, props.relays, props.withRenotes, props.localOnly, props.onlyNovel], () => {
+watch(() => [props.list, props.antenna, props.channel, props.role, props.relays, props.withRenotes, props.localOnly, props.onlyNovel, props.onlyPublic], () => {
 	if (store.s.realtimeMode) {
 		disconnectChannel();
 		connectChannel();

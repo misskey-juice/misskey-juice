@@ -17894,6 +17894,10 @@ export interface Locale extends ILocale {
          */
         "localOnlyInHomeTimeline": string;
         /**
+         * ホーム・鍵・DMの投稿を出さない
+         */
+        "onlyPublicInTimeline": string;
+        /**
          * {n}件選択中
          */
         "nSelected": ParameterizedString<"n">;

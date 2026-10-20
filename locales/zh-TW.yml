@@ -4616,6 +4616,7 @@ _juice:
   nickname: "暱稱"
   addNickname: "設定暱稱"
   localOnlyInHomeTimeline: "僅顯示本地使用者的貼文"
+  onlyPublicInTimeline: "隱藏首頁、僅限追隨者與私訊貼文"
   nSelected: "已選取 {n} 項"
   midiPlayerTooLarge: "此 MIDI 檔案過大，無法播放（{size} / 上限 {limit}）。這是為防止包含過度密集音符的檔案（即所謂的黑樂譜等）造成負擔而設的限制。"
   midiPlayerParseError: "無法解析此檔案。檔案可能已損毀，或是不支援格式的 MIDI 檔案。"

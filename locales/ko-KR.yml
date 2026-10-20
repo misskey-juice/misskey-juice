@@ -4683,6 +4683,7 @@ _juice:
   latexEnabled: "LaTeX(수식) 표시 기능 활성화"
   latexEnabledCaption: "비활성화하면 노트 등에 포함된 수식이 정리되지 않고 원본 소스가 그대로 코드로 표시됩니다."
   localOnlyInHomeTimeline: "로컬 사용자의 노트만 표시"
+  onlyPublicInTimeline: "홈·팔로워 전용·다이렉트 노트 숨기기"
   mediaTimeline: "미디어 타임라인"
   mediaTimelineEnabled: "미디어 타임라인 기능 활성화"
   mediaTimelineEnabledCaption: "첨부 파일이 있는 노트만 그리드로 모아 보여주는 타임라인입니다. 비활성화하면 타임라인 진입 경로를 사용할 수 없게 됩니다."

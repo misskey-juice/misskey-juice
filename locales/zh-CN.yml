@@ -4683,6 +4683,7 @@ _juice:
   latexEnabled: "启用LaTeX(数学公式)渲染功能"
   latexEnabledCaption: "禁用后,笔记等内容中的数学公式将不会被排版,源代码会直接以代码形式显示。"
   localOnlyInHomeTimeline: "仅显示本站用户的帖子"
+  onlyPublicInTimeline: "隐藏首页、仅关注者和私信帖子"
   mediaTimeline: "媒体时间线"
   mediaTimelineEnabled: "启用媒体时间线功能"
   mediaTimelineEnabledCaption: "这是只汇集附带文件的笔记并以网格形式显示的时间线。禁用后,时间线入口将无法使用。"

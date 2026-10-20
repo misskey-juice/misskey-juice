@@ -634,6 +634,32 @@ describe('Timelines', () => {
 				}, waitForPushToTlOptions);
 			}, 1000 * 10);
 
+			// JUICE: onlyPublic:trueはホーム・フォロワー限定・ダイレクトのノートを含めない
+			test('[onlyPublic: true] visibility: public なノートだけ含まれる', async () => {
+				const [alice, bob] = await Promise.all([signup(), signup()]);
+
+				await api('following/create', { userId: bob.id }, alice);
+				const publicNote = await post(bob, { text: 'hi' });
+				const homeNote = await post(bob, { text: 'hi', visibility: 'home' });
+				const followersNote = await post(bob, { text: 'hi', visibility: 'followers' });
+				const specifiedNote = await post(bob, { text: 'hi', visibility: 'specified', visibleUserIds: [alice.id] });
+
+				await vi.waitFor(async () => {
+					const res = await api('notes/timeline', { limit: 100 }, alice);
+
+					assert.strictEqual(res.body.some(note => note.id === homeNote.id), true);
+					assert.strictEqual(res.body.some(note => note.id === followersNote.id), true);
+					assert.strictEqual(res.body.some(note => note.id === specifiedNote.id), true);
+				}, waitForPushToTlOptions);
+
+				const res = await api('notes/timeline', { limit: 100, onlyPublic: true }, alice);
+
+				assert.strictEqual(res.body.some(note => note.id === publicNote.id), true);
+				assert.strictEqual(res.body.some(note => note.id === homeNote.id), false);
+				assert.strictEqual(res.body.some(note => note.id === followersNote.id), false);
+				assert.strictEqual(res.body.some(note => note.id === specifiedNote.id), false);
+			});
+
 			// JUICE: onlyNovel:trueは「小説」フラグが付いたノートだけに絞り込む
 			test('[onlyNovel: true] 「小説」フラグが付いたノートのみ含まれる', async () => {
 				const [alice, bob] = await Promise.all([signup(), signup()]);
@@ -1949,6 +1975,32 @@ describe('Timelines', () => {
 
 					assert.strictEqual(res.body.some(note => note.id === bobNote.id), true);
 				}, waitForPushToTlOptions);
+			});
+
+			// JUICE: onlyPublic:trueはホーム・フォロワー限定・ダイレクトのノートを含めない
+			test('[onlyPublic: true] フォローしているユーザーの visibility: public なノートだけ含まれる', async () => {
+				const [alice, bob] = await Promise.all([signup(), signup()]);
+
+				await api('following/create', { userId: bob.id }, alice);
+				const publicNote = await post(bob, { text: 'hi' });
+				const homeNote = await post(bob, { text: 'hi', visibility: 'home' });
+				const followersNote = await post(bob, { text: 'hi', visibility: 'followers' });
+				const specifiedNote = await post(bob, { text: 'hi', visibility: 'specified', visibleUserIds: [alice.id] });
+
+				await vi.waitFor(async () => {
+					const res = await api('notes/hybrid-timeline', { limit: 100 }, alice);
+
+					assert.strictEqual(res.body.some(note => note.id === homeNote.id), true);
+					assert.strictEqual(res.body.some(note => note.id === followersNote.id), true);
+					assert.strictEqual(res.body.some(note => note.id === specifiedNote.id), true);
+				}, waitForPushToTlOptions);
+
+				const res = await api('notes/hybrid-timeline', { limit: 100, onlyPublic: true }, alice);
+
+				assert.strictEqual(res.body.some(note => note.id === publicNote.id), true);
+				assert.strictEqual(res.body.some(note => note.id === homeNote.id), false);
+				assert.strictEqual(res.body.some(note => note.id === followersNote.id), false);
+				assert.strictEqual(res.body.some(note => note.id === specifiedNote.id), false);
 			});
 
 			test('withReplies: false でフォローしているユーザーからの自分への返信が含まれる', async () => {

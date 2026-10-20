@@ -28,6 +28,8 @@ export class HybridTimelineChannel extends Channel {
 	private withFiles: boolean;
 	// JUICE: 「小説」フラグが付いた投稿だけに絞り込む
 	private onlyNovel: boolean;
+	// JUICE: ホーム・フォロワー限定(鍵)・ダイレクト(DM)の投稿を出さない(公開の投稿だけにする)
+	private onlyPublic: boolean;
 
 	constructor(
 		@Inject(REQUEST)
@@ -51,6 +53,7 @@ export class HybridTimelineChannel extends Channel {
 		this.withReplies = !!(params.withReplies ?? false);
 		this.withFiles = !!(params.withFiles ?? false);
 		this.onlyNovel = !!(params.onlyNovel ?? false);
+		this.onlyPublic = !!(params.onlyPublic ?? false);
 
 		// Subscribe events
 		this.subscriber.on('notesStream', this.onNote);
@@ -59,6 +62,9 @@ export class HybridTimelineChannel extends Channel {
 	@bindThis
 	private async onNote(note: Packed<'Note'>) {
 		const isMe = this.user!.id === note.userId;
+
+		// JUICE: 公開の投稿だけにする
+		if (this.onlyPublic && note.visibility !== 'public') return;
 
 		// JUICE: 純粋なリノート(本文・自身のファイルを持たない)は、リノート元の投稿にファイルが
 		// あればメディアタイムラインの対象に含める。hideFromMediaTimelineは実際にファイルを

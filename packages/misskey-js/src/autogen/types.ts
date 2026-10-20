@@ -36563,6 +36563,8 @@ export interface operations {
                     withReplies?: boolean;
                     /** @default false */
                     onlyNovel?: boolean;
+                    /** @default false */
+                    onlyPublic?: boolean;
                 };
             };
         };
@@ -38159,6 +38161,8 @@ export interface operations {
                     localOnly?: boolean;
                     /** @default false */
                     onlyNovel?: boolean;
+                    /** @default false */
+                    onlyPublic?: boolean;
                 };
             };
         };
