@@ -17578,6 +17578,18 @@ export interface Locale extends ILocale {
          */
         "customHeadTagsTooLong": ParameterizedString<"max">;
         /**
+         * クッキーの画像を変える
+         */
+        "clickerChangeCookieImage": string;
+        /**
+         * 元のクッキーに戻す
+         */
+        "clickerResetCookieImage": string;
+        /**
+         * 画像のファイルを選んでください。
+         */
+        "clickerCookieImageNotImage": string;
+        /**
          * ウィジェットの表示位置
          */
         "widgetsSide": string;

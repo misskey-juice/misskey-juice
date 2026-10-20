@@ -204,6 +204,12 @@ export const PREF_DEF = definePreferences({
 		default: null as string | null,
 	},
 
+	// JUICE: クリッカー(🍪👈)のクッキーの代わりに出す画像のURL(ドライブの画像。nullなら元のクッキー)
+	clickerCookieImageUrl: {
+		accountDependent: true,
+		default: null as string | null,
+	},
+
 	// JUICE: ネコのアカウントの投稿の文字を置き換えない(nyaizeしない。ネコミミは出す。misskey-tempuraを参考)
 	disableNoteNyaize: {
 		default: false,
