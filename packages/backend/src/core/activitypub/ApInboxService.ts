@@ -201,6 +201,11 @@ export class ApInboxService {
 			return 'skip: フォローしようとしているユーザーはローカルユーザーではありません';
 		}
 
+		// JUICE: 承認式新規登録で、まだ承認されていないアカウントはいないものとして扱う
+		if (!followee.approved) {
+			return 'skip: followee not found';
+		}
+
 		// don't queue because the sender may attempt again when timeout
 		await this.userFollowingService.follow(actor, followee, { requestId: activity.id });
 		return 'ok';

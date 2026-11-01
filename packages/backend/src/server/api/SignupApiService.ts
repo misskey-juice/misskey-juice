@@ -8,7 +8,7 @@ import bcrypt from 'bcryptjs';
 import * as Redis from 'ioredis';
 import { IsNull, LessThanOrEqual } from 'typeorm';
 import { DI } from '@/di-symbols.js';
-import type { RegistrationTicketsRepository, SignupApprovalChecksRepository, UsedUsernamesRepository, UserPendingsRepository, UserProfilesRepository, UsersRepository, MiRegistrationTicket, MiMeta } from '@/models/_.js';
+import type { RegistrationTicketsRepository, UsedUsernamesRepository, UserPendingsRepository, UserProfilesRepository, UsersRepository, MiRegistrationTicket, MiMeta } from '@/models/_.js';
 import type { Config } from '@/config.js';
 import { CaptchaService } from '@/core/CaptchaService.js';
 import { IdService } from '@/core/IdService.js';
@@ -54,9 +54,6 @@ export class SignupApiService {
 		@Inject(DI.registrationTicketsRepository)
 		private registrationTicketsRepository: RegistrationTicketsRepository,
 
-		@Inject(DI.signupApprovalChecksRepository)
-		private signupApprovalChecksRepository: SignupApprovalChecksRepository,
-
 		@Inject(DI.redis)
 		private redisClient: Redis.Redis,
 
@@ -72,24 +69,18 @@ export class SignupApiService {
 	) {
 	}
 
-	// 承認待ちの申請者がメールアドレスなしでも審査状況を確認できるよう、
-	// 引換コードを発行してsignup_approval_checkに記録する(JUICE)。
-	// username/signupReasonは、却下時にuserテーブル側のレコードが削除された後も
-	// 履歴として参照できるようスナップショットとして複製しておく。
+	// 承認待ちの申請者がメールアドレスなしでも審査状況を確認できるようにする引換コードを作る(JUICE)。
+	// 記録は、アカウントと同じトランザクションでSignupServiceがする(approvalCheckCode)
 	@bindThis
-	private async issueApprovalCheckCode(userId: string, username: string, signupReason: string | null): Promise<string> {
-		const code = secureRndstr(32, { chars: L_CHARS });
-		await this.signupApprovalChecksRepository.insertOne({
-			id: this.idService.gen(),
-			code,
-			userId,
-			status: 'pending',
-			username,
-			signupReason,
-		});
-		// JUICE: 申請した本人の端末はこのコードを保存して、あとでcaptchaなしで確認する(juice/signup-check-status)
-		await markSignupCheckCodeSeen(this.redisClient, code);
-		return code;
+	private generateApprovalCheckCode(): string {
+		return secureRndstr(32, { chars: L_CHARS });
+	}
+
+	// JUICE: 申請した本人の端末はこのコードを保存して、あとでcaptchaなしで確認する(juice/signup-check-status)。
+	// アカウントはもう作ってあるので、Redisに書けなくても登録は失敗させない(そのときは確認するときにcaptchaが要るだけ)
+	@bindThis
+	private async markApprovalCheckCodeSeen(code: string): Promise<void> {
+		await markSignupCheckCodeSeen(this.redisClient, code).catch(() => {});
 	}
 
 	@bindThis
@@ -317,11 +308,13 @@ export class SignupApiService {
 			}
 
 			try {
+				const checkCode = approvalRequiredForThisSignup ? this.generateApprovalCheckCode() : undefined;
 				const { account, secret } = await this.signupService.signup({
 					username, password, host,
 					approved: !approvalRequiredForThisSignup,
 					signupReason: approvalRequiredForThisSignup ? (reason ?? null) : undefined,
 					emailLang,
+					approvalCheckCode: checkCode,
 				});
 
 				if (ticket) {
@@ -331,8 +324,8 @@ export class SignupApiService {
 					});
 				}
 
-				if (approvalRequiredForThisSignup) {
-					const checkCode = await this.issueApprovalCheckCode(account.id, account.username, reason ?? null);
+				if (checkCode != null) {
+					await this.markApprovalCheckCodeSeen(checkCode);
 					// JUICE: モデレータへ新規申請をリアルタイム通知(admin stream + SystemWebhook)
 					await this.juiceAdminNotificationService.notifyNewSignupApplication({
 						applicant: await this.userEntityService.pack(account, null, { schema: 'UserLite' }),
@@ -466,12 +459,14 @@ export class SignupApiService {
 			const ticket = await this.registrationTicketsRepository.findOneBy({ pendingUserId: pendingUser.id });
 			const approvalRequiredForThisSignup = approvalRequiredForSignup && ticket == null;
 
+			const checkCode = approvalRequiredForThisSignup ? this.generateApprovalCheckCode() : undefined;
 			const { account } = await this.signupService.signup({
 				username: pendingUser.username,
 				passwordHash: pendingUser.password,
 				approved: !approvalRequiredForThisSignup,
 				signupReason: approvalRequiredForThisSignup ? pendingUser.reason : undefined,
 				emailLang: pendingUser.emailLang,
+				approvalCheckCode: checkCode,
 			});
 
 			this.userPendingsRepository.delete({
@@ -494,14 +489,14 @@ export class SignupApiService {
 				});
 			}
 
-			if (approvalRequiredForThisSignup) {
+			if (checkCode != null) {
 				const lang = await this.emailI18nService.resolveLang(pendingUser.emailLang);
 				const i18n = this.emailI18nService.getI18n(lang);
 				this.emailService.sendEmail(pendingUser.email, i18n.t('_email.signupPendingApproval.subject'),
 					i18n.t('_email.signupPendingApproval.html'),
 					i18n.t('_email.signupPendingApproval.text'));
 
-				const checkCode = await this.issueApprovalCheckCode(account.id, account.username, pendingUser.reason ?? null);
+				await this.markApprovalCheckCodeSeen(checkCode);
 				// JUICE: モデレータへ新規申請をリアルタイム通知(admin stream + SystemWebhook)
 				await this.juiceAdminNotificationService.notifyNewSignupApplication({
 					applicant: await this.userEntityService.pack(account, null, { schema: 'UserLite' }),

@@ -4,13 +4,19 @@
  */
 
 import { Inject, Injectable } from '@nestjs/common';
+import { DataSource } from 'typeorm';
 import { Endpoint } from '@/server/api/endpoint-base.js';
-import type { SignupApprovalChecksRepository, UserProfilesRepository, UsersRepository } from '@/models/_.js';
+import { MiSignupApprovalCheck } from '@/models/SignupApprovalCheck.js';
+import { MiUser } from '@/models/User.js';
+import type { UserProfilesRepository, UsersRepository } from '@/models/_.js';
 import { DI } from '@/di-symbols.js';
 import { ApiError } from '@/server/api/error.js';
 import { ModerationLogService } from '@/core/ModerationLogService.js';
 import { EmailService } from '@/core/email/EmailService.js';
 import { EmailI18nService } from '@/core/EmailI18nService.js';
+import { GlobalEventService } from '@/core/GlobalEventService.js';
+import { UserService } from '@/core/UserService.js';
+import UsersChart from '@/core/chart/charts/users.js';
 
 export const meta = {
 	tags: ['admin'],
@@ -53,12 +59,15 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 		@Inject(DI.userProfilesRepository)
 		private userProfilesRepository: UserProfilesRepository,
 
-		@Inject(DI.signupApprovalChecksRepository)
-		private signupApprovalChecksRepository: SignupApprovalChecksRepository,
+		@Inject(DI.db)
+		private db: DataSource,
 
 		private moderationLogService: ModerationLogService,
 		private emailService: EmailService,
 		private emailI18nService: EmailI18nService,
+		private globalEventService: GlobalEventService,
+		private userService: UserService,
+		private usersChart: UsersChart,
 	) {
 		super(meta, paramDef, async (ps, me) => {
 			const user = await this.usersRepository.findOneBy({ id: ps.userId });
@@ -69,18 +78,35 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 				throw new ApiError(meta.errors.alreadyApproved);
 			}
 
-			// JUICE: 冒頭のapprovedチェックと本更新の間に同時に別の審査(承認/却下)が割り込むTOCTOUを防ぐため、
-			// WHERE句にapproved=falseを含めた条件付きUPDATEで原子的に排他する
-			const updateResult = await this.usersRepository.update({ id: user.id, approved: false }, {
-				approved: true,
-			});
-			if (updateResult.affected === 0) throw new ApiError(meta.errors.alreadyApproved);
+			// JUICE: アカウントの承認と引換コードの状態は、途中で落ちても食い違わないよう、まとめて書く
+			const approved = await this.db.transaction(async em => {
+				// JUICE: 冒頭のapprovedチェックと本更新の間に同時に別の審査(承認/却下)が割り込むTOCTOUを防ぐため、
+				// WHERE句にapproved=falseを含めた条件付きUPDATEで原子的に排他する
+				const updateResult = await em.update(MiUser, { id: user.id, approved: false }, {
+					approved: true,
+				});
+				if (updateResult.affected === 0) return false;
 
-			await this.signupApprovalChecksRepository.update({ userId: user.id }, {
-				status: 'approved',
-				reviewerId: me.id,
-				reviewedAt: new Date(),
+				await em.update(MiSignupApprovalCheck, { userId: user.id }, {
+					status: 'approved',
+					reviewerId: me.id,
+					reviewedAt: new Date(),
+				});
+				return true;
 			});
+			if (!approved) {
+				// 割り込んだのが却下ならアカウントはもう無く、承認ならアカウントは承認済みになっている
+				const exists = await this.usersRepository.existsBy({ id: user.id });
+				throw new ApiError(exists ? meta.errors.alreadyApproved : meta.errors.noSuchUser);
+			}
+
+			// JUICE: キャッシュしているユーザーの情報(approved)を読み直させる
+			this.globalEventService.publishInternalEvent('localUserUpdated', { id: user.id });
+
+			// JUICE: 承認を待つアカウントは、申請の時点ではユーザーの統計に数えずWebhookも送っていない(SignupService)ので、ここでする
+			const approvedUser = { ...user, approved: true };
+			this.usersChart.update(approvedUser, true);
+			this.userService.notifySystemWebhook(approvedUser, 'userCreated');
 
 			this.moderationLogService.log(me, 'approveSignup', {
 				userId: user.id,

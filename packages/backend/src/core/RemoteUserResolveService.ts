@@ -45,7 +45,8 @@ export class RemoteUserResolveService {
 
 		if (host == null) {
 			this.logger.info(`return local user: ${usernameLower}`);
-			return await this.usersRepository.findOneBy({ usernameLower, host: IsNull() }).then(u => {
+			// JUICE: 承認式新規登録で、まだ承認されていないアカウントはいないものとして扱う(メンション・移行先・インポートなど)
+			return await this.usersRepository.findOneBy({ usernameLower, host: IsNull(), approved: true }).then(u => {
 				if (u == null) {
 					throw new Error('user not found');
 				} else {
@@ -58,7 +59,8 @@ export class RemoteUserResolveService {
 
 		if (host === this.utilityService.toPuny(this.config.host)) {
 			this.logger.info(`return local user: ${usernameLower}`);
-			return await this.usersRepository.findOneBy({ usernameLower, host: IsNull() }).then(u => {
+			// JUICE: 承認式新規登録で、まだ承認されていないアカウントはいないものとして扱う(メンション・移行先・インポートなど)
+			return await this.usersRepository.findOneBy({ usernameLower, host: IsNull(), approved: true }).then(u => {
 				if (u == null) {
 					throw new Error('user not found');
 				} else {

@@ -475,6 +475,8 @@ export class ClientServerService {
 				host: host ?? IsNull(),
 				isSuspended: false,
 				requireSigninToViewContents: false,
+				// JUICE: 承認式新規登録で、まだ承認されていないアカウントはいないものとして扱う
+				approved: true,
 			});
 
 			if (user == null) return null;
@@ -539,6 +541,8 @@ export class ClientServerService {
 				usernameLower: username.toLowerCase(),
 				host: host ?? IsNull(),
 				isSuspended: false,
+				// JUICE: 承認式新規登録で、まだ承認されていないアカウントはいないものとして扱う
+				approved: true,
 			});
 
 			vary(reply.raw, 'Accept');
@@ -583,6 +587,8 @@ export class ClientServerService {
 				id: request.params.user,
 				host: IsNull(),
 				isSuspended: false,
+				// JUICE: 承認式新規登録で、まだ承認されていないアカウントはいないものとして扱う
+				approved: true,
 			});
 
 			if (user == null) {
@@ -870,6 +876,8 @@ export class ClientServerService {
 
 			const user = await this.usersRepository.findOneBy({
 				id: request.params.user,
+				// JUICE: 承認式新規登録で、まだ承認されていないアカウントはいないものとして扱う
+				approved: true,
 			});
 
 			if (user == null) return;
