@@ -1,3 +1,26 @@
+## 2026.12.0-juice+6.0
+
+### Note
+- 本家と同じく、Redisとの接続ライブラリがioredis v6になった。接続は今までどおりRESP2で、RESP3を使うときは設定ファイルの `redis` などに `protocol: 3` を書く。pnpmは12.24.0に。詳しくは下の「2026.12.0」を参照
+
+### General
+- 本家Misskey 2026.12.0の変更をすべて取り込み(画像編集のエフェクトの追加・ドライブで選んだファイルの移動の改善・リレーの承認の修正・セキュリティの修正など)。詳細は下記の「2026.12.0」を参照
+
+### Server
+- Fix: リレーTLで、登録したURLとホスト名の大文字小文字が違うリレーも、リレーとして見分けられるように(本家のリレーの承認の修正に合わせた)
+- Migration: 本家の `1796020350111-TruncateUserEmojis`
+
+## 2026.11.1-juice+5.1
+
+### Note
+- pnpmを12.20.0に更新。Node.jsの要件と起動の方法は5.0と同じ
+
+### General
+- 本家Misskey 2026.11.1の変更をすべて取り込み(アンテナの切り替え・画像と動画のビューワーの改善・URLプレビューの自動展開・セキュリティの修正など)。詳細は下記の「2026.11.1」を参照
+
+### Server
+- Migration: 本家の `1794917481157-following-request-id.js`
+
 ## 2026.11.0-juice+5.0
 
 ### Note
@@ -793,6 +816,57 @@
 
 ### Server
 - Fix: `reset-db` がテスト用以外のデータベースを削除しないように
+## 2026.12.0
+
+### Note
+- Redisとの接続ライブラリを ioredis v6 に更新しました。Redisとの接続には従来どおり RESP2 が使用されます。RESP3 を使用する場合は、設定ファイルの `redis` などの項目に `protocol: 3` を指定してください。
+
+### General
+- Enhance: 依存関係の更新
+- Enhance: 翻訳の更新
+
+### Client
+- Enhance: タッチ操作時のライトボックスの操作性を改善
+- Enhance: 画像編集にビネットエフェクトを追加
+- Enhance: 画像編集にブルームエフェクトを追加
+- Enhance: 画像編集「白黒」エフェクトで強さを調整できるように
+- Enhance: 集中線エフェクトの品質の向上
+- Enhance: 画像のフレームで角丸を調整可能に
+- Enhance: リアクション時のピッカー表示のパフォーマンスを向上
+- Enhance: アニメーションを減らすオプションの効果を一部の点滅するインジケーターにも適用するように
+- Fix: ドライブで選択したファイルを移動したり、別のフォルダーを開いたりしても選択が残る問題を修正
+- Fix: ドライブの設定で「常にセンシティブとしてマーク」が有効な場合、アップロード前の画面でもセンシティブがオンとして表示されるように
+- Fix: リストの管理ページでユーザーアイコンを押すと遷移が二重に発生する問題を修正
+- Fix: アニメーションを減らす設定のときの画像ビューアーの挙動を改善
+- Fix: 「デバイスのダークモードと同期する」がオンのときに「D」キーを連打すると確認ダイアログが重なって表示される問題を修正
+- Fix: 画像エフェクトの編集画面で、Before を表示中にパラメーターを変更すると加工後の画像がプレビューされる問題を修正
+- Fix: メディアプロキシが別ドメインのとき、ウォーターマークの画像レイヤーが表示されない問題を修正  
+  (Cherry-picked from https://github.com/MisskeyIO/misskey/pull/1543)
+- Fix: 予約投稿を保存したあと投稿ダイアログが閉じない問題を修正  
+  (Cherry-picked from https://github.com/MisskeyIO/misskey/pull/1508)
+- Fix: ページネーションで無限に再読み込みが行われることがある問題を修正  
+  (Cherry-picked from https://github.com/MisskeyIO/misskey/pull/1571)
+- Fix: 埋め込みプレイヤーが正常に動作しないことがある問題を修正  
+  (Cherry-picked from https://github.com/MisskeyIO/misskey/pull/1654)
+- Fix: ドロワーメニューの背後のタッチ操作により意図しない動作が発生する問題を修正  
+  (Cherry-picked from https://github.com/MisskeyIO/misskey/pull/1691)
+- Fix: ドライブのファイルを複数一括で移動できない問題を修正  
+  (Cherry-picked from https://github.com/MisskeyIO/misskey/pull/1692)
+- Fix: 投稿フォームのリセットボタンでハッシュタグの入力内容がリセットされない問題を修正  
+  (Cherry-picked from https://github.com/MisskeyIO/misskey/pull/1683)
+
+### Server
+- Enhance: パフォーマンス向上
+- Fix: 「もうすぐ誕生日のユーザー」の表示が年をまたぐ場合にソートがおかしくなる問題を修正
+- Fix: リレーとして追加したURLとリレーが提示するURLでホスト名の大文字小文字が異なる場合に承認を受け付けられない問題を修正
+- Fix: リモートユーザーの「コンテンツの表示にログインを必須にする」などの設定が連合先で反映されない問題を修正
+- Fix: フロントエンドの初回読み込み時に、まれにアセットが正しく読み込まれないことがある問題を修正
+- Fix: セキュリティに関する修正
+- Fix: フォロワー限定ノートへのリアクション等の更新が、メンション先・返信先のユーザーにリアルタイムで届かない問題を修正  
+  (Cherry-picked from https://github.com/MisskeyIO/misskey/pull/1520)
+- Fix: DBレプリケーションを利用している環境で一部の操作が失敗することがある問題を修正  
+  (Cherry-picked from https://github.com/MisskeyIO/misskey/pull/1565)
+
 ## 2026.11.1
 
 ### General
