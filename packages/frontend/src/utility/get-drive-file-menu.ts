@@ -148,7 +148,7 @@ async function deleteFile(file: Misskey.entities.DriveFile) {
 
 // JUICE: 小説ビューワーが本文として読み込める.txtファイルかどうか(novel-viewer.vueと同じ判定)
 /** 自分のドライブファイルを操作する際のメニュー */
-export function getDriveFileMenu(file: Misskey.entities.DriveFile, folder?: Misskey.entities.DriveFolder | null): MenuItem[] {
+export function getDriveFileMenu(file: Misskey.entities.DriveFile, moveAction = () => move(file)): MenuItem[] {
 	const _isImage = file.type.startsWith('image/');
 
 	const menuItems: MenuItem[] = [];
@@ -165,7 +165,7 @@ export function getDriveFileMenu(file: Misskey.entities.DriveFile, folder?: Miss
 	}, {
 		text: i18n.ts.move,
 		icon: 'ti ti-folder-symlink',
-		action: () => move(file),
+		action: moveAction,
 	}, {
 		text: file.isSensitive ? i18n.ts.unmarkAsSensitive : i18n.ts.markAsSensitive,
 		icon: file.isSensitive ? 'ti ti-eye' : 'ti ti-eye-exclamation',
