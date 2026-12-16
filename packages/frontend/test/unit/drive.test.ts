@@ -52,7 +52,8 @@ test('Exiting Drive edit mode clears the selection before moving files from anot
 	const drive = renderDrive();
 	const menuButton = drive.getByRole('button');
 	await fireEvent.click(menuButton);
-	const edit = vi.mocked(popupMenu).mock.lastCall?.[0].find((item): item is MenuSwitch => item != null && 'type' in item && item.type === 'switch');
+	// JUICE: メニューには「AI生成のみ」のスイッチが先にあるので、文言で「編集」のスイッチを探す
+	const edit = vi.mocked(popupMenu).mock.lastCall?.[0].find((item): item is MenuSwitch => item != null && 'type' in item && item.type === 'switch' && item.text === i18n.ts.edit);
 	if (!edit) throw new Error('Edit switch is missing');
 
 	edit.ref.value = true;
