@@ -118,8 +118,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 								inputmode="numeric"
 								min="1"
 								:max="SIZE_PERCENT_MAX"
-								:value="sizePercent"
+								:value="valueInputText"
 								:aria-label="i18n.ts._drawRoom.size"
+								@input="onValueInput"
 								@keydown.enter.prevent="commitValueInput"
 								@keydown.esc.prevent.stop="cancelValueInput"
 								@blur="commitValueInput"
@@ -138,8 +139,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 								inputmode="numeric"
 								:min="OPACITY_MIN"
 								max="100"
-								:value="opacity"
+								:value="valueInputText"
 								:aria-label="i18n.ts._drawRoom.opacity"
+								@input="onValueInput"
 								@keydown.enter.prevent="commitValueInput"
 								@keydown.esc.prevent.stop="cancelValueInput"
 								@blur="commitValueInput"
@@ -1044,6 +1046,9 @@ const editingValue = ref<'size' | 'opacity' | null>(null);
 const valueInputEl = useTemplateRef('valueInputEl');
 const sizeValueButtonEl = useTemplateRef('sizeValueButtonEl');
 const opacityValueButtonEl = useTemplateRef('opacityValueButtonEl');
+// 打ちかけの文字は、太さ・濃さの値とは別に持つ。値をそのまま欄に渡すと、ほかの人のカーソルが動くなどして
+// 画面が描き直されるたびに、打ちかけの数字が元の値に戻されてしまう
+const valueInputText = ref('');
 
 // 道具を変えたら打ち込みをやめる(iOSではボタンを押しても入力欄からフォーカスが外れないことがある)
 watch(tool, () => {
@@ -1066,10 +1071,15 @@ function cancelValueInput(ev: Event) {
 }
 
 async function startValueInput(kind: 'size' | 'opacity') {
+	valueInputText.value = String(kind === 'size' ? sizePercent.value : opacity.value);
 	editingValue.value = kind;
 	await nextTick();
 	valueInputEl.value?.focus();
 	valueInputEl.value?.select();
+}
+
+function onValueInput(ev: Event) {
+	valueInputText.value = (ev.target as HTMLInputElement).value;
 }
 
 function commitValueInput(ev: Event) {
