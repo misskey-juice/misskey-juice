@@ -215,6 +215,23 @@ export const PREF_DEF = definePreferences({
 		default: false,
 	},
 
+	// JUICE: 画面の上をマスコット(にゃんぷっぷー)が動き回る(shimejiのように、投稿の上を歩いたり、画面の端を登ったりする)
+	juiceMascotEnabled: {
+		default: false,
+	},
+	// JUICE: マスコットの色。randomなら1匹ずつ選ぶ
+	juiceMascotVariant: {
+		default: 'normal' as 'normal' | 'black' | 'ghost' | 'random',
+	},
+	// JUICE: マスコットの数(1〜5)
+	juiceMascotCount: {
+		default: 1,
+	},
+	// JUICE: マスコットの大きさ(px)
+	juiceMascotSize: {
+		default: 64,
+	},
+
 	// JUICE: 投稿フォームで小説のtxtを添付したとき、初めからほかの人にダウンロードさせないようにする
 	novelTextDownloadDisabledByDefault: {
 		default: false,
