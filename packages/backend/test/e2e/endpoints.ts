@@ -1587,16 +1587,20 @@ describe('Endpoints', () => {
 	});
 
 	// JUICE: 本家が email-address/available を無くしたので、登録の受付(signup)で確かめる。
-	// 断る理由は返らないので、同じアドレスを設定がオフのときは受け付けることと合わせて見る
+	// +タグ・Gmailのドットの禁止で断るときだけ理由が返る(アドレスの書き方だけで決まる理由なので)。ほかの理由は返らない
 	describe('メールアドレスの別名の禁止 (JUICE)', () => {
 		const signupWith = (emailAddress: string) => api('signup', { username: randomString(), password: 'test', emailAddress });
+		// 理由を付けて断ったときは { statusCode, error, message } が返り、messageが理由。理由を付けないときは本文が無い
+		const rejectionOf = (res: { body: unknown }) => (res.body as { message?: string } | null)?.message ?? null;
 
 		test('+タグを禁止すると、既存のアカウントが無くても+を含むアドレスでは登録を受け付けない', async () => {
 			await api('admin/update-meta', { emailRequiredForSignup: true }, alice);
 			try {
 				await api('admin/juice/update-settings', { blockEmailPlusAliasRegistration: true }, alice);
 				try {
-					assert.strictEqual((await signupWith('nobody-juice+1@example.com')).status, 400);
+					const rejected = await signupWith('nobody-juice+1@example.com');
+					assert.strictEqual(rejected.status, 400);
+					assert.strictEqual(rejectionOf(rejected), 'EMAIL_PLUS_TAG_NOT_ALLOWED');
 					assert.strictEqual((await signupWith('nobody-juice@example.com')).status, 204);
 				} finally {
 					await api('admin/juice/update-settings', { blockEmailPlusAliasRegistration: false }, alice);
@@ -1613,8 +1617,11 @@ describe('Endpoints', () => {
 			try {
 				await api('admin/juice/update-settings', { blockEmailDotAliasRegistration: true }, alice);
 				try {
-					assert.strictEqual((await signupWith('no.body.juice@Gmail.com')).status, 400);
-					assert.strictEqual((await signupWith('no.body.juice@googlemail.com')).status, 400);
+					for (const address of ['no.body.juice@Gmail.com', 'no.body.juice@googlemail.com']) {
+						const rejected = await signupWith(address);
+						assert.strictEqual(rejected.status, 400);
+						assert.strictEqual(rejectionOf(rejected), 'EMAIL_GMAIL_DOT_NOT_ALLOWED');
+					}
 					assert.strictEqual((await signupWith('nobodyjuice@gmail.com')).status, 204);
 					assert.strictEqual((await signupWith('no.body.juice@example.com')).status, 204);
 				} finally {
@@ -1622,6 +1629,42 @@ describe('Endpoints', () => {
 				}
 
 				assert.strictEqual((await signupWith('no.body.juice@gmail.com')).status, 204);
+			} finally {
+				await api('admin/update-meta', { emailRequiredForSignup: false }, alice);
+			}
+		});
+
+		test('ほかの理由(使用済み・形式)で断るときは理由を返さず、禁止に当たるアドレスは使用済みかどうかに関係なく同じ理由を返す', async () => {
+			const connection = await initTestDb(true);
+			const profiles = connection.getRepository(MiUserProfile);
+			const owner = await signup();
+			const used = `used-juice-${randomString()}`;
+			await profiles.update({ userId: owner.id }, { email: `${used}@example.com`, emailVerified: true });
+
+			await api('admin/update-meta', { emailRequiredForSignup: true }, alice);
+			try {
+				for (const address of [`${used}@example.com`, 'not-an-address']) {
+					const rejected = await signupWith(address);
+					assert.strictEqual(rejected.status, 400);
+					assert.strictEqual(rejectionOf(rejected), null);
+				}
+
+				await api('admin/juice/update-settings', { blockEmailPlusAliasRegistration: true }, alice);
+				try {
+					// 使用済みのアドレスの別名でも、だれも使っていないアドレスと同じ答えになる(答えから使用済みかどうかが分からない)
+					for (const address of [`${used}+1@example.com`, `unused-juice-${randomString()}+1@example.com`]) {
+						const rejected = await signupWith(address);
+						assert.strictEqual(rejected.status, 400);
+						assert.strictEqual(rejectionOf(rejected), 'EMAIL_PLUS_TAG_NOT_ALLOWED');
+					}
+
+					// 使用済みのアドレスそのものは、禁止がオンでも理由を返さない
+					const rejected = await signupWith(`${used}@example.com`);
+					assert.strictEqual(rejected.status, 400);
+					assert.strictEqual(rejectionOf(rejected), null);
+				} finally {
+					await api('admin/juice/update-settings', { blockEmailPlusAliasRegistration: false }, alice);
+				}
 			} finally {
 				await api('admin/update-meta', { emailRequiredForSignup: false }, alice);
 			}

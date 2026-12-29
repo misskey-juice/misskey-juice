@@ -165,6 +165,17 @@ export class SignupApiService {
 				return;
 			}
 
+			// JUICE: +タグ・Gmailのドットの禁止に当たるときだけ、断る理由を返す(登録フォームがその文を出す)。
+			// アドレスの書き方とサーバーの設定だけで決まる理由で、既存のアカウントの有無は分からないので返してよい。
+			// この答えからほかの検証の結果(使用済みかどうか等)が分からないよう、ほかの検証より先に判定する
+			if (await this.emailService.isPlusTagBlocked(emailAddress)) {
+				throw new FastifyReplyError(400, 'EMAIL_PLUS_TAG_NOT_ALLOWED');
+			}
+
+			if (await this.emailService.isGmailDotBlocked(emailAddress)) {
+				throw new FastifyReplyError(400, 'EMAIL_GMAIL_DOT_NOT_ALLOWED');
+			}
+
 			const res = await this.emailService.validateEmailForAccount(emailAddress);
 			if (!res.available) {
 				reply.code(400);
