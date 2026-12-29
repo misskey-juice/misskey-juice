@@ -4206,6 +4206,14 @@ _bonsai:
   untilNextWatering: "다음 물주기까지"
   water: "물주기"
   witherCount: "지금까지 {n}번, 물주기를 잊어 시든 적이 있어요."
+_juiceGames:
+  credit: "만든 사람: {name}"
+  controls: "조작 방법"
+  noSave: "세이브 데이터를 불러오지 못해서, 이번에는 세이브나 설정을 저장하지 않습니다."
+  noSaveSignIn: "로그인하면 세이브 데이터와 설정이 저장됩니다."
+  saveTooLarge: "세이브 데이터가 너무 커서, 지금의 세이브나 설정은 저장되지 않고 있습니다."
+  fullscreen: "전체 화면"
+
 _contactForm:
   _adminDetail:
     adminNote: "관리자 메모"

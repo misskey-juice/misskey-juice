@@ -2796,6 +2796,14 @@ _bonsai:
     sapling: "幼樹"
     bonsai: "盆栽"
     matureBonsai: "出色的盆栽"
+_juiceGames:
+  credit: "作者：{name}"
+  controls: "操作方式"
+  noSave: "無法讀取存檔，因此這次不會保存存檔和設定。"
+  noSaveSignIn: "登入後即可保存存檔和設定。"
+  saveTooLarge: "存檔過大，因此目前的存檔和設定沒有被保存。"
+  fullscreen: "全螢幕"
+
 _aboutMisskey:
   about: "Misskey 是由 syuilo 自 2014 年起開發的開放原始碼軟體。"
   contributors: "主要貢獻者"

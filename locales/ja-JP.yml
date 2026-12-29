@@ -2840,6 +2840,14 @@ _bonsai:
     bonsai: "盆栽"
     matureBonsai: "立派な盆栽"
 
+_juiceGames:
+  credit: "作った人: {name}"
+  controls: "操作方法"
+  noSave: "保存データを読み込めなかったため、今回はセーブや設定を保存しません。"
+  noSaveSignIn: "ログインすると、セーブや設定が保存されます。"
+  saveTooLarge: "保存データが大きすぎるため、いまのセーブや設定は保存されていません。"
+  fullscreen: "全画面表示"
+
 _aboutMisskey:
   about: "Misskeyはsyuiloによって2014年から開発されている、オープンソースのソフトウェアです。"
   contributors: "コントリビューター"

@@ -42,6 +42,7 @@ export type Keys = (
 	'lastEmojisFetchedAt' | // DEPRECATED, stored in indexeddb (13.9.0~)
 	'emojis' | // DEPRECATED, stored in indexeddb (13.9.0~);
 	`channelLastReadedAt:${string}` |
+	`juiceGameStorage:${string}` | // JUICE: Misskey Gamesのゲームの保存データの、レジストリへ保存し終わるまでの控え
 	`idbfallback::${string}`
 );
 

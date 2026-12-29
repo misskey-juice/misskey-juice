@@ -10893,6 +10893,32 @@ export interface Locale extends ILocale {
             "matureBonsai": string;
         };
     };
+    "_juiceGames": {
+        /**
+         * 作った人: {name}
+         */
+        "credit": ParameterizedString<"name">;
+        /**
+         * 操作方法
+         */
+        "controls": string;
+        /**
+         * 保存データを読み込めなかったため、今回はセーブや設定を保存しません。
+         */
+        "noSave": string;
+        /**
+         * ログインすると、セーブや設定が保存されます。
+         */
+        "noSaveSignIn": string;
+        /**
+         * 保存データが大きすぎるため、いまのセーブや設定は保存されていません。
+         */
+        "saveTooLarge": string;
+        /**
+         * 全画面表示
+         */
+        "fullscreen": string;
+    };
     "_aboutMisskey": {
         /**
          * Misskeyはsyuiloによって2014年から開発されている、オープンソースのソフトウェアです。

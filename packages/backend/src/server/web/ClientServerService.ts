@@ -67,6 +67,7 @@ import { BiosPage } from './views/bios.js';
 import { CliPage } from './views/cli.js';
 import { FlushPage } from './views/flush.js';
 import { ErrorPage } from './views/error.js';
+import { registerJuiceGames } from './juice-games.js';
 
 import type { FastifyError, FastifyInstance, FastifyPluginOptions, FastifyReply } from 'fastify';
 
@@ -288,6 +289,9 @@ export class ClientServerService {
 			maxAge: ms('7 days'),
 			decorateReply: false,
 		});
+
+		// JUICE: サーバーに置いたHTMLのゲームを配る
+		registerJuiceGames(fastify, this.config.rootDir);
 
 		fastify.register((fastify, options, done) => {
 			fastify.register(fastifyStatic, {

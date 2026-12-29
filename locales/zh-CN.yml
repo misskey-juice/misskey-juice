@@ -4206,6 +4206,14 @@ _bonsai:
   untilNextWatering: "距离下次浇水"
   water: "浇水"
   witherCount: "至今已经因忘记浇水而枯萎过{n}次。"
+_juiceGames:
+  credit: "作者：{name}"
+  controls: "操作方法"
+  noSave: "无法读取存档，因此本次不会保存存档和设置。"
+  noSaveSignIn: "登录后即可保存存档和设置。"
+  saveTooLarge: "存档过大，因此当前的存档和设置没有被保存。"
+  fullscreen: "全屏"
+
 _contactForm:
   _adminDetail:
     adminNote: "管理员备注"

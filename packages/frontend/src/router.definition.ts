@@ -676,6 +676,11 @@ export const ROUTE_DEF = [{
 	component: page(() => import('@/pages/games.vue')),
 	loginRequired: false,
 }, {
+	// JUICE: サーバーに置いたHTMLのゲーム
+	path: '/games/:slug',
+	component: page(() => import('@/pages/juice-game.vue')),
+	loginRequired: false,
+}, {
 	path: '/bubble-game',
 	component: page(() => import('@/pages/drop-and-fusion.vue')),
 	loginRequired: true,

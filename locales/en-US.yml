@@ -4205,6 +4205,14 @@ _bonsai:
   untilNextWatering: "Until next watering"
   water: "Water it"
   witherCount: "It has withered from forgotten watering {n} time(s) so far."
+_juiceGames:
+  credit: "Made by {name}"
+  controls: "Controls"
+  noSave: "Couldn't load your save data, so save data and settings won't be saved this time."
+  noSaveSignIn: "Sign in to keep your save data and settings."
+  saveTooLarge: "The save data is too large, so your current save data and settings are not being saved."
+  fullscreen: "Fullscreen"
+
 _contactForm:
   _adminDetail:
     adminNote: "Moderator note"
