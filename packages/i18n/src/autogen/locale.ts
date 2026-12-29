@@ -16204,6 +16204,10 @@ export interface Locale extends ILocale {
          */
         "registerWithInvitation": string;
         /**
+         * 招待コード登録への入り口
+         */
+        "invitationRegistrationEntrance": string;
+        /**
          * 招待コードでの登録の入り口を表示する
          */
         "invitationRegistrationEnabled": string;
@@ -16264,9 +16268,41 @@ export interface Locale extends ILocale {
          */
         "settingsGroupRequests": string;
         /**
-         * メール関連
+         * 登録とログイン
          */
-        "emailSettings": string;
+        "adminGroupRegistration": string;
+        /**
+         * スパム・不正利用の対策
+         */
+        "adminGroupAntiAbuse": string;
+        /**
+         * 申請とお問い合わせ
+         */
+        "adminGroupRequests": string;
+        /**
+         * 機能
+         */
+        "adminGroupFeatures": string;
+        /**
+         * カスタマイズ
+         */
+        "adminGroupCustomization": string;
+        /**
+         * {min}〜{max}の整数で入力してください。
+         */
+        "numberRangeError": ParameterizedString<"min" | "max">;
+        /**
+         * {min}〜{max}の数値で入力してください。
+         */
+        "numberRangeErrorDecimal": ParameterizedString<"min" | "max">;
+        /**
+         * {min}以上の整数で入力してください。
+         */
+        "numberMinError": ParameterizedString<"min">;
+        /**
+         * メールアドレスの制限
+         */
+        "emailAddressRestrictions": string;
         /**
          * メールの言語
          */
@@ -18904,11 +18940,7 @@ export interface Locale extends ILocale {
         };
         "_settings": {
             /**
-             * コンタクトフォーム設定
-             */
-            "title": string;
-            /**
-             * コンタクトフォームを有効にする
+             * お問い合わせフォームを有効にする
              */
             "enable": string;
             /**
