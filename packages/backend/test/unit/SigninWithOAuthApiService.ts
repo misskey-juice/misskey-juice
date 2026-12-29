@@ -206,4 +206,40 @@ describe('SigninWithOAuthApiService', () => {
 		const consumed = await oAuthLoginService.getSigninContext(context);
 		expect(consumed).toBeNull();
 	});
+
+	it('削除されたアカウントは403になり、contextは消費される', async () => {
+		const uid = idService.gen();
+		await createUser({ id: uid, username: uid, usernameLower: uid.toLowerCase(), uri: null, host: null, isSuspended: false, isDeleted: true, approved: true });
+		await createUserProfile({ userId: uid, twoFactorEnabled: true, useOauthLogin: true });
+		const context = await oAuthLoginService.issueSigninContext({ userId: uid, returnTo: null });
+
+		const req = new DummyFastifyRequest({ context }) as ApiFastifyRequestType;
+		const res = new DummyFastifyReply() as unknown as FastifyReply;
+		const body = await service.signin(req, res);
+		expect(res.statusCode).toBe(403);
+		expect((body as any).error?.id).toStrictEqual('9f2f084b-af33-4f06-93cf-8a7fe04c6786');
+
+		const consumed = await oAuthLoginService.getSigninContext(context);
+		expect(consumed).toBeNull();
+	});
+
+	it('回数の上限に達しているときは429になり、TOTPの確認には進まない', async () => {
+		const uid = await setupUser(true);
+		const context = await oAuthLoginService.issueSigninContext({ userId: uid, returnTo: null });
+		const authenticate = vi.spyOn(userAuthService, 'twoFactorAuthenticate').mockResolvedValue(undefined);
+		authenticate.mockClear();
+		// 上限に達したことは、例外ではなく戻り値で知らされる
+		vi.spyOn(app.get(RateLimiterService), 'limit').mockResolvedValueOnce({ code: 'RATE_LIMIT_EXCEEDED', info: { remaining: 0 } } as never);
+
+		const req = new DummyFastifyRequest({ context, token: '123456' }) as ApiFastifyRequestType;
+		const res = new DummyFastifyReply() as unknown as FastifyReply;
+		const body = await service.signin(req, res);
+		expect(res.statusCode).toBe(429);
+		expect((body as any).error?.code).toBe('TOO_MANY_AUTHENTICATION_FAILURES');
+		expect(authenticate).not.toHaveBeenCalled();
+
+		// 断っただけで、contextは消費していない
+		const stillValid = await oAuthLoginService.getSigninContext(context);
+		expect(stillValid).not.toBeNull();
+	});
 });

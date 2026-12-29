@@ -93,11 +93,13 @@ export class OAuthSigninCallbackApiService {
 
 	@bindThis
 	public async callback(request: FastifyRequest, reply: FastifyReply) {
-		try {
-			await this.rateLimiterService.limit({ key: 'oauth-signin-callback', duration: 1000 * 60, max: 60, minInterval: 250 }, getIpHash(request.ip));
-		} catch (_) {
-			reply.code(429);
-			return;
+		// JUICE: 上限に達したことは、例外ではなく戻り値で知らされる
+		if (this.config.enableIpRateLimit) {
+			const rateLimit = await this.rateLimiterService.limit({ key: 'oauth-signin-callback', duration: 1000 * 60, max: 60, minInterval: 250 }, getIpHash(request.ip));
+			if (rateLimit != null) {
+				reply.code(429);
+				return;
+			}
 		}
 
 		const query = request.query as { code?: string; state?: string; error?: string };
@@ -143,7 +145,8 @@ export class OAuthSigninCallbackApiService {
 		}
 
 		const user = await this.usersRepository.findOneBy({ id: connection.userId, host: IsNull() }) as MiLocalUser | null;
-		if (user == null || user.isSuspended || !user.approved) {
+		// JUICE: 本家のログイン(SigninApiService・SigninWithPasskeyApiService)と同じ条件で断る
+		if (user == null || user.isDeleted || user.isSuspended || !user.approved) {
 			await this.notifyFailure(connection.userId);
 			await this.signinsRepository.insert({
 				id: this.idService.gen(),
