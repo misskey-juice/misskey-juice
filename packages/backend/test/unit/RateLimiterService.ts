@@ -56,7 +56,7 @@ describe('RateLimiterService', () => {
 			expect(multiMock).not.toHaveBeenCalled();
 		});
 
-		test('factorが0以下の場合、ApiCallService.call()のfactor>0ガードと同じくバイパス扱いでnullを返す', async () => {
+		test('factorが0以下の場合、ApiCallService.checkAccess()のfactor>0ガードと同じくバイパス扱いでnullを返す', async () => {
 			const { multiMock, redisClient } = mockRedisMulti(0, null, null);
 			const service = new RateLimiterService(redisClient, createLoggerService());
 

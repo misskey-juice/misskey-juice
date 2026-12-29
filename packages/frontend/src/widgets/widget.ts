@@ -41,15 +41,7 @@ export const useWidgetPropsManager = <F extends FormWithDefault>(
 	save: () => void;
 	configure: () => void;
 } => {
-	const widgetProps = reactive((() => {
-		const np = getDefaultFormValues(propsDef);
-		if (props.widget?.data != null) {
-			for (const key of Object.keys(props.widget.data) as (keyof F)[]) {
-				np[key] = props.widget.data[key] as GetFormResultType<F>[typeof key];
-			}
-		}
-		return np;
-	})());
+	const widgetProps = reactive(getDefaultFormValues(propsDef));
 
 	// JUICE: 設定が保存されて戻ってきたときに、その後に変えた値を古い値で上書きしないようにする
 	// (すばやく続けて変えると、元に戻ってしまうため)。次のときは読み直さない:
@@ -61,14 +53,13 @@ export const useWidgetPropsManager = <F extends FormWithDefault>(
 	// 設定の中身を、キーの順番によらない文字列にする
 	const snapshotOf = (data: Record<string, unknown>) => JSON.stringify(Object.keys(propsDef).map(key => data[key] ?? null));
 
-	watch(() => props.widget?.data, (to) => {
-		if (to != null) {
-			if (pendingLocalChange || snapshotOf(to) === lastEmitted) return;
-			for (const key of Object.keys(propsDef)) {
-				(widgetProps as any)[key] = to[key];
-			}
+	watch(() => props.widget?.data, (data) => {
+		if (data != null && (pendingLocalChange || snapshotOf(data) === lastEmitted)) return;
+		for (const key of Object.keys(propsDef)) {
+			const value = data?.[key];
+			(widgetProps as Record<string, unknown>)[key] = value === undefined ? propsDef[key].default : value;
 		}
-	}, { deep: true });
+	}, { deep: true, immediate: true });
 
 	const emitNow = throttle(3000, () => {
 		pendingLocalChange = false;

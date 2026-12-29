@@ -806,6 +806,7 @@ import MkSwitch from '@/components/MkSwitch.vue';
 import MkDraggable from '@/components/MkDraggable.vue';
 import * as os from '@/os.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
+import { fetchUsersByIds } from '@/utility/fetch-users-by-ids.js';
 import { url } from '@@/js/config.js';
 import { copyToClipboard } from '@/utility/copy-to-clipboard.js';
 import { haptic } from '@/utility/haptic.js';
@@ -1437,7 +1438,8 @@ function ensureUsers(userIds: string[]): void {
 	const unknown = userIds.filter(id => !userMap.has(id) && !fetchingUserIds.has(id));
 	if (unknown.length === 0) return;
 	for (const id of unknown) fetchingUserIds.add(id);
-	misskeyApi('users/show', { userIds: unknown }).then(users => rememberUsers(users)).finally(() => {
+	// JUICE: users/show は一度に100件までなので、分けて取得する(部屋は100人を超えることがある)
+	fetchUsersByIds(unknown).then(users => rememberUsers(users)).finally(() => {
 		for (const id of unknown) fetchingUserIds.delete(id);
 	});
 }

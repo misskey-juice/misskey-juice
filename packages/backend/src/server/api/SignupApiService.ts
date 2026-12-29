@@ -14,7 +14,7 @@ import { CaptchaService } from '@/core/CaptchaService.js';
 import { IdService } from '@/core/IdService.js';
 import { SignupService } from '@/core/SignupService.js';
 import { UserEntityService } from '@/core/entities/UserEntityService.js';
-import { EmailService } from '@/core/EmailService.js';
+import { EmailService } from '@/core/email/EmailService.js';
 import { EmailI18nService } from '@/core/EmailI18nService.js';
 import { JuiceSettingsService } from '@/core/JuiceSettingsService.js';
 import { JuiceAdminNotificationService } from '@/core/JuiceAdminNotificationService.js';
