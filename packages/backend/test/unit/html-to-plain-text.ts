@@ -63,6 +63,7 @@ describe('HTML descriptions as plain text', () => {
 			frontendBootloaderJs: null, frontendBootloaderCss: null,
 			frontendEmbedViteFiles: null, frontendEmbedBootloaderJs: null, frontendEmbedBootloaderCss: null,
 			customSplashText: [], // JUICE
+			customHeadTags: [], // JUICE
 		});
 		const service = new ClientServerService(
 			{ url: 'https://example.test', rootDir: process.cwd() } as Config,

@@ -5323,6 +5323,7 @@ export type components = {
                 color: string;
                 isSensitive: boolean;
                 allowRenoteToExternal: boolean;
+                federationTag: string | null;
                 userId: string | null;
             } | null;
             localOnly?: boolean;
@@ -5395,6 +5396,7 @@ export type components = {
                 color: string;
                 isSensitive: boolean;
                 allowRenoteToExternal: boolean;
+                federationTag: string | null;
                 userId: string | null;
             } | null;
             localOnly: boolean;
@@ -6041,6 +6043,7 @@ export type components = {
             notesCount: number;
             isSensitive: boolean;
             allowRenoteToExternal: boolean;
+            federationTag: string | null;
             isFollowing?: boolean;
             isFavorited?: boolean;
             isMuting?: boolean;
@@ -12158,6 +12161,8 @@ export interface operations {
                             isDefault: boolean;
                         }[];
                         customSplashText: string[];
+                        customHeadTags: string;
+                        channelFederationTagPrefix: string;
                         followApprovalDefaultLocalSeconds: number;
                         followApprovalDefaultRemoteSeconds: number;
                         importApprovalRequiredTypes: ('following' | 'muting' | 'blocking' | 'userLists' | 'antennas')[];
@@ -12369,6 +12374,8 @@ export interface operations {
                         isDefault: boolean;
                     }[];
                     customSplashText?: string[];
+                    customHeadTags?: string;
+                    channelFederationTagPrefix?: string;
                     followApprovalDefaultLocalSeconds?: number;
                     followApprovalDefaultRemoteSeconds?: number;
                     importApprovalRequiredTypes?: ('following' | 'muting' | 'blocking' | 'userLists' | 'antennas')[];
@@ -18623,6 +18630,7 @@ export interface operations {
                     color?: string;
                     isSensitive?: boolean | null;
                     allowRenoteToExternal?: boolean | null;
+                    federationTag?: string | null;
                 };
             };
         };
@@ -19625,6 +19633,7 @@ export interface operations {
                     color?: string;
                     isSensitive?: boolean | null;
                     allowRenoteToExternal?: boolean | null;
+                    federationTag?: string | null;
                 };
             };
         };
@@ -34681,6 +34690,7 @@ export interface operations {
                         midiPlayerMaxSize: number;
                         drawRoomEnabled: boolean;
                         drawRoomMaxRoomMegabytes: number;
+                        channelFederationTagPrefix: string;
                         followApprovalDefaultLocalSeconds: number;
                         followApprovalDefaultRemoteSeconds: number;
                     };
@@ -36561,6 +36571,8 @@ export interface operations {
                     withReplies?: boolean;
                     /** @default false */
                     onlyNovel?: boolean;
+                    /** @default false */
+                    onlyPublic?: boolean;
                 };
             };
         };
@@ -38157,6 +38169,8 @@ export interface operations {
                     localOnly?: boolean;
                     /** @default false */
                     onlyNovel?: boolean;
+                    /** @default false */
+                    onlyPublic?: boolean;
                 };
             };
         };

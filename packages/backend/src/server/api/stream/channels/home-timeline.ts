@@ -27,6 +27,8 @@ export class HomeTimelineChannel extends Channel {
 	private localOnly: boolean;
 	// JUICE: 「小説」フラグが付いた投稿だけに絞り込む
 	private onlyNovel: boolean;
+	// JUICE: ホーム・フォロワー限定(鍵)・ダイレクト(DM)の投稿を出さない(公開の投稿だけにする)
+	private onlyPublic: boolean;
 
 	constructor(
 		@Inject(REQUEST)
@@ -45,6 +47,7 @@ export class HomeTimelineChannel extends Channel {
 		this.withFiles = !!(params.withFiles ?? false);
 		this.localOnly = !!(params.localOnly ?? false);
 		this.onlyNovel = !!(params.onlyNovel ?? false);
+		this.onlyPublic = !!(params.onlyPublic ?? false);
 
 		this.subscriber.on('notesStream', this.onNote);
 	}
@@ -69,6 +72,9 @@ export class HomeTimelineChannel extends Channel {
 		// JUICE: 「小説」フラグが付いた投稿だけに絞り込む
 		// JUICE: 小説の普通のリノートも出す
 		if (this.onlyNovel && !isNovelOrNovelRenotePacked(note)) return;
+
+		// JUICE: 公開の投稿だけにする
+		if (this.onlyPublic && note.visibility !== 'public') return;
 
 		if (note.channelId) {
 			// そのチャンネルをフォローしていない

@@ -68,6 +68,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 import { nextTick, onBeforeUnmount, ref, shallowRef, useTemplateRef } from 'vue';
 import * as Misskey from 'misskey-js';
 import { browserSupportsWebAuthn } from '@simplewebauthn/browser';
+import { host, url } from '@@/js/config.js';
 import type { PublicKeyCredentialRequestOptionsJSON, AuthenticationResponseJSON } from '@simplewebauthn/browser';
 import type { OpenOnRemoteOptions } from '@/utility/please-login.js';
 import type { PwResponse } from '@/components/MkSignin.password.vue';
@@ -104,7 +105,7 @@ const waiting = ref(false);
 const passwordPageEl = useTemplateRef('passwordPageEl');
 const needCaptcha = ref(false);
 
-const userInfo = ref<null | Misskey.entities.UserDetailed>(null);
+const userInfo = ref<null | Pick<Misskey.entities.UserDetailed, 'username' | 'name' | 'avatarUrl'>>(null);
 const password = ref('');
 
 //#region Passkey Passwordless
@@ -160,9 +161,16 @@ function onUseTotp(): void {
 async function onUsernameSubmitted(username: string) {
 	waiting.value = true;
 
+	// JUICE: 承認待ちのアカウントは users/show では見えないが、パスワードの入力には進める。
+	// 承認待ちであることはパスワードが合うまで伝えないので、見えないときは、名前とアバターが初期設定のままの
+	// アカウントと同じ表示にする(アカウントが無いときは、この後の signin-flow がそう答える)
 	userInfo.value = await misskeyApi('users/show', {
 		username,
-	}).catch(() => null);
+	}).catch(() => ({
+		username,
+		name: null,
+		avatarUrl: `${url}/identicon/${username.toLowerCase()}@${host}`,
+	}));
 
 	await tryLogin({
 		username,

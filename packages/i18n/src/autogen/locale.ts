@@ -9619,6 +9619,14 @@ export interface Locale extends ILocale {
              * BPM計測ウィジェット(タップ・タイムラインや通知の速さでBPMを測り、メトロノームを鳴らせる)
              */
             "bpmWidget": string;
+            /**
+             * Webの検索窓を、タイムライン上部やウィジェットに置ける(MFMの「○○ 検索」と同じ検索エンジンを使う)
+             */
+            "webSearch": string;
+            /**
+             * チャンネルに連合用のハッシュタグ(#juice_channel_○○)を設定すると、そのチャンネルの投稿を公開で連合できる
+             */
+            "channelFederation": string;
         };
         /**
          * どういう経路で実装されたか
@@ -12326,6 +12334,10 @@ export interface Locale extends ILocale {
          * BPM計測
          */
         "bpm": string;
+        /**
+         * Web検索
+         */
+        "webSearch": string;
     };
     "_widgetOptions": {
         /**
@@ -17562,6 +17574,34 @@ export interface Locale extends ILocale {
          */
         "customSplashTextLineTooLong": ParameterizedString<"n">;
         /**
+         * ページの<head>
+         */
+        "customHeadTagsTitle": string;
+        /**
+         * <head>に追加するタグ
+         */
+        "customHeadTags": string;
+        /**
+         * 全てのページの<head>に追加するタグです。サイトの所有確認やOGP(<meta property="og:type" content="website">など)に使えます。<meta>と<link>だけが反映され、それ以外のタグ(<script>など)は無視されます。ノートやユーザーのページなど、元から同じ名前のmetaを出しているページでは、そちらが優先されます。
+         */
+        "customHeadTagsDescription": string;
+        /**
+         * {max}文字までです。
+         */
+        "customHeadTagsTooLong": ParameterizedString<"max">;
+        /**
+         * クッキーの画像を変える
+         */
+        "clickerChangeCookieImage": string;
+        /**
+         * 元のクッキーに戻す
+         */
+        "clickerResetCookieImage": string;
+        /**
+         * 画像のファイルを選んでください。
+         */
+        "clickerCookieImageNotImage": string;
+        /**
          * ウィジェットの表示位置
          */
         "widgetsSide": string;
@@ -17682,7 +17722,7 @@ export interface Locale extends ILocale {
          */
         "mfmSearchEngine": string;
         /**
-         * 「○○ 検索」の検索窓で、検索ボタンを押したときに開く検索エンジンです。この設定は自分の画面だけに反映されます。
+         * 「○○ 検索」の検索窓や、タイムライン上部・ウィジェットの検索で、検索ボタンを押したときに開く検索エンジンです。この設定は自分の画面だけに反映されます。
          */
         "mfmSearchEngineCaption": string;
         /**
@@ -17865,6 +17905,42 @@ export interface Locale extends ILocale {
          * ローカルユーザーの投稿だけ表示
          */
         "localOnlyInHomeTimeline": string;
+        /**
+         * ホーム・鍵・DMの投稿を出さない
+         */
+        "onlyPublicInTimeline": string;
+        /**
+         * タイムライン上部にWeb検索を表示する
+         */
+        "showFixedWebSearch": string;
+        /**
+         * 連合用のハッシュタグ
+         */
+        "channelFederationTag": string;
+        /**
+         * 設定すると、このチャンネルの投稿の最後にこのハッシュタグが付いて、ほかのサーバーにも公開で届きます(投稿ごとに「連合なし」にもできます)。空にすると、今まで通り連合しません。
+         */
+        "channelFederationTagCaption": string;
+        /**
+         * 使えるのは英数字と _ だけです(50文字まで)。
+         */
+        "channelFederationTagInvalid": string;
+        /**
+         * このチャンネルの投稿は {tag} を付けて、ほかのサーバーにも届きます。
+         */
+        "channelFederatedInfo": ParameterizedString<"tag">;
+        /**
+         * チャンネルの連合
+         */
+        "channelFederationSettingsTitle": string;
+        /**
+         * 連合用のハッシュタグの前に付ける文字
+         */
+        "channelFederationTagPrefix": string;
+        /**
+         * チャンネルの連合用のハッシュタグの前に付けます(#この文字+チャンネルで決めた文字)。英数字と _ だけ、50文字までです。空にすると、チャンネルで決めた文字だけになります。変えると、これからの投稿に付くタグが変わります(今までの投稿はそのままです)。
+         */
+        "channelFederationTagPrefixDescription": string;
         /**
          * {n}件選択中
          */

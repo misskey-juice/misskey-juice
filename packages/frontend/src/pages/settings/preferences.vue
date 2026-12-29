@@ -158,6 +158,15 @@ SPDX-License-Identifier: AGPL-3.0-only
 								</MkPreferenceContainer>
 							</SearchMarker>
 
+							<!-- JUICE: タイムライン上部にWebの検索窓を出す -->
+							<SearchMarker :keywords="['search', 'web', 'timeline']">
+								<MkPreferenceContainer k="showFixedWebSearch">
+									<MkSwitch v-model="showFixedWebSearch">
+										<template #label><SearchLabel>{{ i18n.ts._juice.showFixedWebSearch }}</SearchLabel></template>
+									</MkSwitch>
+								</MkPreferenceContainer>
+							</SearchMarker>
+
 							<SearchMarker :keywords="['post', 'form', 'timeline', 'channel']">
 								<MkPreferenceContainer k="showFixedPostFormInChannel">
 									<MkSwitch v-model="showFixedPostFormInChannel">
@@ -932,6 +941,7 @@ const loadRawImages = prefer.model('loadRawImages');
 const imageNewTab = prefer.model('imageNewTab');
 const showFixedPostForm = prefer.model('showFixedPostForm');
 const showFixedPostFormInChannel = prefer.model('showFixedPostFormInChannel');
+const showFixedWebSearch = prefer.model('showFixedWebSearch');
 const numberOfPageCache = prefer.model('numberOfPageCache');
 const enableInfiniteScroll = prefer.model('enableInfiniteScroll');
 const useReactionPickerForContextMenu = prefer.model('useReactionPickerForContextMenu');

@@ -204,6 +204,12 @@ export const PREF_DEF = definePreferences({
 		default: null as string | null,
 	},
 
+	// JUICE: クリッカー(🍪👈)のクッキーの代わりに出す画像のURL(ドライブの画像。nullなら元のクッキー)
+	clickerCookieImageUrl: {
+		accountDependent: true,
+		default: null as string | null,
+	},
+
 	// JUICE: ネコのアカウントの投稿の文字を置き換えない(nyaizeしない。ネコミミは出す。misskey-tempuraを参考)
 	disableNoteNyaize: {
 		default: false,
@@ -286,6 +292,10 @@ export const PREF_DEF = definePreferences({
 		default: null as number | null,
 	},
 	drawRoomOpacity: {
+		default: 100,
+	},
+	// JUICE: 消しゴムの濃さ(消す強さ)は、ペンとは別に覚える(薄いペンで描いたあと、そのまま消しゴムにしても一度で消せるように)
+	drawRoomEraserOpacity: {
 		default: 100,
 	},
 	// 図形ツールの線の太さ(割合)と濃さ(ペンとは別に覚える)
@@ -508,6 +518,10 @@ export const PREF_DEF = definePreferences({
 		default: false,
 	},
 	showFixedPostFormInChannel: {
+		default: false,
+	},
+	// JUICE: タイムライン上部にWebの検索窓(MFMの「○○ 検索」と同じもの)を出す
+	showFixedWebSearch: {
 		default: false,
 	},
 	enableInfiniteScroll: {

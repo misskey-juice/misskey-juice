@@ -9,7 +9,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<div :class="$style.cps" class="">{{ number(cps) }}cps</div>
 		<div :class="$style.count" class="" data-testid="count"><i class="ti ti-cookie" style="font-size: 70%;"></i> {{ number(cookies) }}</div>
 		<button v-click-anime class="_button" @click="onClick">
-			<img src="/client-assets/cookie.png" :class="$style.img">
+			<img :src="cookieImageUrl" :class="$style.img" @error="onCookieImageError">
 		</button>
 	</div>
 	<div v-else>
@@ -19,18 +19,31 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { computed, onMounted, onUnmounted, ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useInterval } from '@@/js/use-interval.js';
 import MkPlusOneEffect from '@/components/MkPlusOneEffect.vue';
 import * as os from '@/os.js';
 import * as game from '@/utility/clicker-game.js';
 import number from '@/filters/number.js';
 import { claimAchievement } from '@/utility/achievements.js';
+import { prefer } from '@/preferences.js';
 
 const saveData = game.saveData;
 const cookies = computed(() => saveData.value?.cookies);
 const cps = ref(0);
 const prevCookies = ref(0);
+
+// JUICE: ユーザーが選んだクッキーの画像(ドライブから消された等で読み込めなかったら、元のクッキーを出す)
+const customCookieImageFailed = ref(false);
+const cookieImageUrl = computed(() => (customCookieImageFailed.value ? null : prefer.r.clickerCookieImageUrl.value) ?? '/client-assets/cookie.png');
+
+watch(prefer.r.clickerCookieImageUrl, () => {
+	customCookieImageFailed.value = false;
+});
+
+function onCookieImageError() {
+	if (prefer.s.clickerCookieImageUrl != null) customCookieImageFailed.value = true;
+}
 
 function onClick(ev: PointerEvent) {
 	const x = ev.clientX;

@@ -671,6 +671,9 @@ export class ChatService {
 
 		const room = await this.chatRoomsRepository.findOneByOrFail({ id: roomId, ownerId: inviterId });
 
+		// JUICE: 承認式新規登録で、まだ承認されていないアカウントは、無いアカウントと同じに扱う(招待も通知もしない)
+		await this.usersRepository.findOneByOrFail({ id: inviteeId, approved: true });
+
 		if (await this.isRoomMember(room, inviteeId)) {
 			throw new Error('already member');
 		}

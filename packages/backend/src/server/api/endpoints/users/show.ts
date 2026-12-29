@@ -151,6 +151,8 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 				} : {
 					id: In(ps.userIds),
 					isSuspended: false,
+					// JUICE: 承認式新規登録で、まだ承認されていないアカウントはモデレーターにだけ見せる
+					approved: true,
 					...(this.serverSettings.ugcVisibilityForVisitor === 'local' && me == null ? { host: IsNull() } : {}),
 				});
 
@@ -185,7 +187,8 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 					user = await this.usersRepository.findOneBy(q);
 				}
 
-				if (user == null || (!isModerator && user.isSuspended)) {
+				// JUICE: 承認式新規登録で、まだ承認されていないアカウントはモデレーターにだけ見せる
+				if (user == null || (!isModerator && (user.isSuspended || !user.approved))) {
 					throw new ApiError(meta.errors.noSuchUser);
 				}
 

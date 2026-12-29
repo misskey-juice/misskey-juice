@@ -147,6 +147,11 @@ export const packedNoteDraftSchema = {
 					type: 'boolean',
 					optional: false, nullable: false,
 				},
+				// JUICE: 連合用のハッシュタグ(#juice_channel_の後ろ)。nullなら連合しない
+				federationTag: {
+					type: 'string',
+					optional: false, nullable: true,
+				},
 				userId: {
 					type: 'string',
 					optional: false, nullable: true,

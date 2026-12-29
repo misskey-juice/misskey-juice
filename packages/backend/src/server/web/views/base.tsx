@@ -5,6 +5,7 @@
 
 import { comment, defaultDescription } from '@/server/web/views/_.js';
 import { Splash } from '@/server/web/views/_splash.js';
+import { excludeConflictingHeadTags } from '@/server/web/custom-head-tags.js';
 import type { CommonProps } from '@/server/web/views/_.js';
 import type { PropsWithChildren, Children } from '@kitajs/html';
 
@@ -29,6 +30,18 @@ export function Layout(props: PropsWithChildren<CommonProps<{
 	// 変数名をsafeで始めることでエラーをスキップ
 	const safeMetaJson = props.metaJson;
 	const safeClientCtxJson = props.clientCtxJson;
+
+	// JUICE: 管理者がJUICE設定から足すタグ。このページが元から出しているmetaと同じ名前のものは除く
+	// (ノート・ユーザー等の個別のページはOGPを自前で出すので、og:・twitter:は全部ページ側に任せる)
+	const customHeadTags = excludeConflictingHeadTags(props.customHeadTags, {
+		keys: [
+			'application-name', 'referer', 'theme-color', 'theme-color-orig', 'og:site_name', 'instance_url', 'viewport', 'format-detection',
+			...(props.noindex ? ['robots'] : []),
+			...(props.descSlot != null || props.desc != null ? ['description'] : []),
+			...(props.ogSlot == null ? ['og:title', 'og:description', 'twitter:card', ...(props.img != null ? ['og:image'] : [])] : []),
+		],
+		prefixes: props.ogSlot != null ? ['og:', 'twitter:'] : [],
+	});
 
 	return (
 		<>
@@ -75,6 +88,8 @@ export function Layout(props: PropsWithChildren<CommonProps<{
 							<meta property="twitter:card" content="summary" />
 						</>
 					)}
+
+					{customHeadTags.map(({ tag, attrs }) => (tag === 'meta' ? <meta {...attrs} /> : <link {...attrs} />))}
 
 					{props.frontendBootloaderCss != null ? <style safe>{props.frontendBootloaderCss}</style> : <link rel="stylesheet" href="/vite/loader/style.css" />}
 

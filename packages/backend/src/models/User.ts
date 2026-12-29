@@ -9,6 +9,8 @@ import { MiDriveFile } from './DriveFile.js';
 
 @Entity('user')
 @Index(['usernameLower', 'host'], { unique: true })
+// JUICE: 承認制の登録で、審査待ちの人だけが入る部分インデックス(admin/juice/pending-signups 用)
+@Index('IDX_user_pending_approval', ['id'], { where: '"approved" = false AND "host" IS NULL' })
 export class MiUser {
 	@PrimaryColumn(id())
 	public id: string;

@@ -94,7 +94,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 							:class="$style.colorButton"
 							:aria-label="`${i18n.ts._drawRoom.colorPalette}: ${color}`"
 							@click="openColorPicker"
-						><span :class="$style.colorButtonInner"><span :class="$style.colorButtonSwatch" :style="{ background: color }"></span><i class="ti ti-palette"></i></span><span :class="$style.toolLabel">{{ i18n.ts._drawRoom.shortPalette }}</span></button>
+						><span :class="$style.colorButtonRing" :style="{ '--picked': color }"></span><span :class="$style.toolLabel">{{ i18n.ts._drawRoom.shortPalette }}</span></button>
 						<!-- JUICE: 太さ・濃さ・筆の種類は、それを使う道具のときだけ出す(スポイト・選択・移動などでは出さない) -->
 						<!-- JUICE: 図形の形と、線だけか中も塗るか -->
 						<template v-if="tool === 'shape'">
@@ -109,12 +109,44 @@ SPDX-License-Identifier: AGPL-3.0-only
 						<label v-if="usesBrushSize || usesShapeLineSize" :class="$style.sizeLabel">
 							<i class="ti ti-line-dashed"></i>
 							<input v-model.number="sizePercent" type="range" min="1" :max="SIZE_PERCENT_MAX" step="1" :aria-label="i18n.ts._drawRoom.size" :aria-valuetext="`${sizePercent}% (${Math.round(size * 10) / 10}px)`"/>
-							<span v-tooltip="`${Math.round(size * 10) / 10}px`" :class="$style.sizeValue">{{ sizePercent }}%</span>
+							<!-- JUICE: 数字を押すと、その場で数値を打ち込める -->
+							<input
+								v-if="editingValue === 'size'"
+								ref="valueInputEl"
+								:class="$style.sizeValueInput"
+								type="number"
+								inputmode="numeric"
+								min="1"
+								:max="SIZE_PERCENT_MAX"
+								:value="valueInputText"
+								:aria-label="i18n.ts._drawRoom.size"
+								@input="onValueInput"
+								@keydown.enter.prevent="commitValueInput"
+								@keydown.esc.prevent.stop="cancelValueInput"
+								@blur="commitValueInput"
+							/>
+							<button v-else ref="sizeValueButtonEl" v-tooltip="`${Math.round(size * 10) / 10}px`" class="_button" :class="[$style.sizeValue, $style.sizeValueButton]" :aria-label="`${i18n.ts._drawRoom.size}: ${sizePercent}%`" @click="startValueInput('size')">{{ sizePercent }}%</button>
 						</label>
 						<label v-if="usesOpacity" v-tooltip="i18n.ts._drawRoom.opacity" :class="$style.sizeLabel">
 							<i class="ti ti-droplet-half-2"></i>
+							<!-- JUICE: スライダーは5%刻み(間の値は数値を打ち込むときだけ選べる) -->
 							<input v-model.number="opacity" type="range" min="5" max="100" step="5" :aria-label="i18n.ts._drawRoom.opacity"/>
-							<span :class="$style.sizeValue">{{ opacity }}%</span>
+							<input
+								v-if="editingValue === 'opacity'"
+								ref="valueInputEl"
+								:class="$style.sizeValueInput"
+								type="number"
+								inputmode="numeric"
+								:min="OPACITY_MIN"
+								max="100"
+								:value="valueInputText"
+								:aria-label="i18n.ts._drawRoom.opacity"
+								@input="onValueInput"
+								@keydown.enter.prevent="commitValueInput"
+								@keydown.esc.prevent.stop="cancelValueInput"
+								@blur="commitValueInput"
+							/>
+							<button v-else ref="opacityValueButtonEl" class="_button" :class="[$style.sizeValue, $style.sizeValueButton]" :aria-label="`${i18n.ts._drawRoom.opacity}: ${opacity}%`" @click="startValueInput('opacity')">{{ opacity }}%</button>
 						</label>
 						<!-- JUICE: 筆の種類(普通・にじみ・ドット・囲って塗る)と、線の中だけ塗る(はみ出し防止) -->
 						<template v-if="usesBrushSize">
@@ -993,21 +1025,79 @@ const pixelGridPath = computed(() => {
 });
 // 線の不透明度(%)。ペンなら濃さ、消しゴムなら消す強さになる
 // JUICE: 濃さは前に使った値から始める(プロファイルに覚える)
-const brushOpacity = ref(Math.max(5, Math.min(100, prefer.s.drawRoomOpacity)));
+// JUICE: 数値を打ち込めるので、スライダーの刻み(5%)の間の値もある。5%未満の線はサーバーが受け取らないので、下限は5%
+const OPACITY_MIN = 5;
+const brushOpacity = ref(Math.max(OPACITY_MIN, Math.min(100, prefer.s.drawRoomOpacity)));
+// JUICE: 消しゴムの濃さ(消す強さ)は、ペンとは別に覚える(薄いペンで描いたあと、そのまま消しゴムにしても一度で消せるように)
+const eraserOpacity = ref(Math.max(OPACITY_MIN, Math.min(100, prefer.s.drawRoomEraserOpacity)));
 // JUICE: 図形の濃さは、ペンとは別に覚える
-const shapeOpacity = ref(Math.max(5, Math.min(100, prefer.s.drawRoomShapeOpacity)));
+const shapeOpacity = ref(Math.max(OPACITY_MIN, Math.min(100, prefer.s.drawRoomShapeOpacity)));
 const opacity = computed({
-	get: () => (tool.value === 'shape' ? shapeOpacity.value : brushOpacity.value),
+	get: () => (tool.value === 'shape' ? shapeOpacity.value : tool.value === 'eraser' ? eraserOpacity.value : brushOpacity.value),
 	set: (value: number) => {
 		if (tool.value === 'shape') shapeOpacity.value = value;
+		else if (tool.value === 'eraser') eraserOpacity.value = value;
 		else brushOpacity.value = value;
 	},
 });
+
+// JUICE: 太さ・濃さの数字を押すと、その場で数値を打ち込める(Enter・ほかを押すと決まる、Escでやめる)
+const editingValue = ref<'size' | 'opacity' | null>(null);
+const valueInputEl = useTemplateRef('valueInputEl');
+const sizeValueButtonEl = useTemplateRef('sizeValueButtonEl');
+const opacityValueButtonEl = useTemplateRef('opacityValueButtonEl');
+// 打ちかけの文字は、太さ・濃さの値とは別に持つ。値をそのまま欄に渡すと、ほかの人のカーソルが動くなどして
+// 画面が描き直されるたびに、打ちかけの数字が元の値に戻されてしまう
+const valueInputText = ref('');
+
+// 道具を変えたら打ち込みをやめる(iOSではボタンを押しても入力欄からフォーカスが外れないことがある)
+watch(tool, () => {
+	editingValue.value = null;
+});
+
+// 打ち込み終わったら、数字のボタンにフォーカスを戻す(キーボードで続けて操作できるように)
+async function finishValueInput(kind: 'size' | 'opacity', ev: Event) {
+	// ほかの所を押して確定したときは、そちらにフォーカスを任せる
+	if (ev.type === 'blur') return;
+	await nextTick();
+	(kind === 'size' ? sizeValueButtonEl.value : opacityValueButtonEl.value)?.focus();
+}
+
+function cancelValueInput(ev: Event) {
+	const kind = editingValue.value;
+	if (kind == null) return;
+	editingValue.value = null;
+	finishValueInput(kind, ev);
+}
+
+async function startValueInput(kind: 'size' | 'opacity') {
+	valueInputText.value = String(kind === 'size' ? sizePercent.value : opacity.value);
+	editingValue.value = kind;
+	await nextTick();
+	valueInputEl.value?.focus();
+	valueInputEl.value?.select();
+}
+
+function onValueInput(ev: Event) {
+	valueInputText.value = (ev.target as HTMLInputElement).value;
+}
+
+function commitValueInput(ev: Event) {
+	const kind = editingValue.value;
+	if (kind == null) return;
+	editingValue.value = null;
+	finishValueInput(kind, ev);
+	const value = Math.round(Number((ev.target as HTMLInputElement).value));
+	if (!Number.isFinite(value) || (ev.target as HTMLInputElement).value.trim() === '') return;
+	if (kind === 'size') sizePercent.value = Math.max(1, Math.min(SIZE_PERCENT_MAX, value));
+	else opacity.value = Math.max(OPACITY_MIN, Math.min(100, value));
+}
+
 const myLayerOnTop = ref(true);
 
 // JUICE: ペン・消しゴム・図形の太さ(割合)と濃さを覚える。スライダーを動かしている間は何度も書き込まないよう、止まってから覚える
 let saveBrushTimer: number | null = null;
-watch([penSize, eraserSize, shapeSize, brushOpacity, shapeOpacity], () => {
+watch([penSize, eraserSize, shapeSize, brushOpacity, eraserOpacity, shapeOpacity], () => {
 	if (saveBrushTimer != null) window.clearTimeout(saveBrushTimer);
 	saveBrushTimer = window.setTimeout(() => {
 		saveBrushTimer = null;
@@ -1018,6 +1108,7 @@ watch([penSize, eraserSize, shapeSize, brushOpacity, shapeOpacity], () => {
 		const shape = sizeToPercent(shapeSize.value, sizeMax.value);
 		if (prefer.s.drawRoomShapeSizePercent !== shape) prefer.commit('drawRoomShapeSizePercent', shape);
 		if (prefer.s.drawRoomOpacity !== brushOpacity.value) prefer.commit('drawRoomOpacity', brushOpacity.value);
+		if (prefer.s.drawRoomEraserOpacity !== eraserOpacity.value) prefer.commit('drawRoomEraserOpacity', eraserOpacity.value);
 		if (prefer.s.drawRoomShapeOpacity !== shapeOpacity.value) prefer.commit('drawRoomShapeOpacity', shapeOpacity.value);
 	}, 500);
 });
@@ -5077,20 +5168,22 @@ definePage(() => ({
 	gap: 1px;
 }
 
-.colorButtonInner {
-	display: inline-flex;
-	align-items: center;
-	gap: 3px;
-	padding: 2px 6px 2px 2px;
-	border-radius: 999px;
-	box-shadow: 0 0 0 1px var(--MI_THEME-divider);
-}
-
-.colorButtonSwatch {
-	width: 20px;
-	height: 20px;
+.colorButtonRing {
+	// JUICE: fedidrawと同じ、色相の輪の中に今の色を出す見た目
+	position: relative;
+	flex-shrink: 0;
+	width: 24px;
+	height: 24px;
 	border-radius: 50%;
-	border: solid 1px var(--MI_THEME-divider);
+	background: conic-gradient(red, yellow, lime, cyan, blue, magenta, red);
+
+	&::after {
+		content: "";
+		position: absolute;
+		inset: 4px;
+		border-radius: 50%;
+		background: var(--picked);
+	}
 }
 
 .sizeLabel {
@@ -5101,7 +5194,7 @@ definePage(() => ({
 	@container drawRoom (max-width: 800px) {
 		flex: 1 1 200px;
 
-		> input {
+		> input[type="range"] {
 			flex: 1;
 			min-width: 0;
 		}
@@ -5112,6 +5205,27 @@ definePage(() => ({
 	min-width: 2em;
 	font-variant-numeric: tabular-nums;
 	opacity: 0.8;
+}
+
+.sizeValueButton {
+	padding: 2px 4px;
+	border-radius: 4px;
+	text-align: end;
+
+	&:hover {
+		background: var(--MI_THEME-buttonHoverBg);
+	}
+}
+
+.sizeValueInput {
+	width: 4em;
+	padding: 2px 4px;
+	font: inherit;
+	font-variant-numeric: tabular-nums;
+	color: var(--MI_THEME-fg);
+	background: var(--MI_THEME-bg);
+	border: solid 1px var(--MI_THEME-accent);
+	border-radius: 4px;
 }
 
 .contentGate {

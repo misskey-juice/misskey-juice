@@ -13,7 +13,9 @@ import { htmlSafeJsonStringify } from '@/misc/json-stringify-html-safe.js';
 import { stripHtmlTags } from '@/misc/strip-html-tags.js';
 import { MetaEntityService } from '@/core/entities/MetaEntityService.js';
 import { JuiceSettingsService } from '@/core/JuiceSettingsService.js';
-import { resolveCustomSplashTextSettings } from '@/models/JuiceSettings.js';
+import { resolveCustomHeadTagsSettings, resolveCustomSplashTextSettings } from '@/models/JuiceSettings.js';
+import { parseCustomHeadTags } from '@/server/web/custom-head-tags.js';
+import type { CustomHeadTag } from '@/server/web/custom-head-tags.js';
 import type { Config } from '@/config.js';
 import type { MiMeta } from '@/models/Meta.js';
 import type { FastifyReply } from 'fastify';
@@ -31,6 +33,9 @@ export class HtmlTemplateService {
 	public frontendEmbedViteFiles: ViteFiles | null = null;
 	public frontendEmbedBootloaderJs: string | null = null;
 	public frontendEmbedBootloaderCss: string | null = null;
+	// JUICE: 管理者が<head>に足すタグの、元の文字列と読み取った結果
+	private customHeadTagsSource = '';
+	private customHeadTags: CustomHeadTag[] = [];
 
 	constructor(
 		@Inject(DI.config)
@@ -142,10 +147,18 @@ export class HtmlTemplateService {
 		}));
 
 		// JUICE: 起動時スプラッシュ画面のカスタム文言
-		const { customSplashText } = resolveCustomSplashTextSettings(await this.juiceSettingsService.fetch());
+		const juiceSettings = await this.juiceSettingsService.fetch();
+		const { customSplashText } = resolveCustomSplashTextSettings(juiceSettings);
+		// JUICE: 管理者が<head>に足すタグ(設定が変わったときだけ読み直す)
+		const { customHeadTags } = resolveCustomHeadTagsSettings(juiceSettings);
+		if (customHeadTags !== this.customHeadTagsSource) {
+			this.customHeadTagsSource = customHeadTags;
+			this.customHeadTags = parseCustomHeadTags(customHeadTags);
+		}
 
 		return {
 			customSplashText,
+			customHeadTags: this.customHeadTags,
 			version: this.config.version,
 			config: this.config,
 			langs: [...languages],

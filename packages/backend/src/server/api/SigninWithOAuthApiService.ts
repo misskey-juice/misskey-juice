@@ -79,10 +79,10 @@ export class SigninWithOAuthApiService {
 		}
 
 		if (this.config.enableIpRateLimit) {
-			try {
-				// NOTE: 1 Sign-in require up to 2 API calls
-				await this.rateLimiterService.limit({ key: 'signin-with-oauth', duration: 60 * 30 * 1000, max: 200, minInterval: 250 }, getIpHash(request.ip));
-			} catch (_) {
+			// NOTE: 1 Sign-in require up to 2 API calls
+			// JUICE: 上限に達したことは、例外ではなく戻り値で知らされる(SigninWithPasskeyApiServiceと同じ受け方にする)
+			const rateLimit = await this.rateLimiterService.limit({ key: 'signin-with-oauth', duration: 60 * 30 * 1000, max: 200, minInterval: 250 }, getIpHash(request.ip));
+			if (rateLimit != null) {
 				reply.code(429);
 				return {
 					error: {
@@ -100,7 +100,8 @@ export class SigninWithOAuthApiService {
 		}
 
 		const user = await this.usersRepository.findOneBy({ id: ctx.userId, host: IsNull() }) as MiLocalUser | null;
-		if (user == null || user.isSuspended || !user.approved) {
+		// JUICE: 本家のログイン(SigninApiService・SigninWithPasskeyApiService)と同じ条件で断る
+		if (user == null || user.isDeleted || user.isSuspended || !user.approved) {
 			await this.oAuthLoginService.consumeSigninContext(context);
 			return error(403, { id: '9f2f084b-af33-4f06-93cf-8a7fe04c6786' });
 		}

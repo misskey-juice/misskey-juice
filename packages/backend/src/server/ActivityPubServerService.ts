@@ -213,6 +213,8 @@ export class ActivityPubServerService {
 		const user = await this.usersRepository.findOneBy({
 			id: userId,
 			host: IsNull(),
+			// JUICE: 承認式新規登録で、まだ承認されていないアカウントはいないものとして扱う
+			approved: true,
 		});
 
 		if (user == null) {
@@ -310,6 +312,8 @@ export class ActivityPubServerService {
 		const user = await this.usersRepository.findOneBy({
 			id: userId,
 			host: IsNull(),
+			// JUICE: 承認式新規登録で、まだ承認されていないアカウントはいないものとして扱う
+			approved: true,
 		});
 
 		if (user == null) {
@@ -396,6 +400,8 @@ export class ActivityPubServerService {
 		const user = await this.usersRepository.findOneBy({
 			id: userId,
 			host: IsNull(),
+			// JUICE: 承認式新規登録で、まだ承認されていないアカウントはいないものとして扱う
+			approved: true,
 		});
 
 		if (user == null) {
@@ -464,6 +470,8 @@ export class ActivityPubServerService {
 		const user = await this.usersRepository.findOneBy({
 			id: userId,
 			host: IsNull(),
+			// JUICE: 承認式新規登録で、まだ承認されていないアカウントはいないものとして扱う
+			approved: true,
 		});
 
 		if (user == null) {
@@ -744,6 +752,8 @@ export class ActivityPubServerService {
 			const user = await this.usersRepository.findOneBy({
 				id: userId,
 				host: IsNull(),
+				// JUICE: 承認式新規登録で、まだ承認されていないアカウントはいないものとして扱う
+				approved: true,
 			});
 
 			if (user == null) {
@@ -776,6 +786,8 @@ export class ActivityPubServerService {
 			const user = await this.usersRepository.findOneBy({
 				id: userId,
 				isSuspended: false,
+				// JUICE: 承認式新規登録で、まだ承認されていないアカウントはいないものとして扱う
+				approved: true,
 			});
 
 			return await this.userInfo(request, reply, user);
@@ -797,6 +809,8 @@ export class ActivityPubServerService {
 				usernameLower: acct.username.toLowerCase(),
 				host: acct.host ?? IsNull(),
 				isSuspended: false,
+				// JUICE: 承認式新規登録で、まだ承認されていないアカウントはいないものとして扱う
+				approved: true,
 			});
 
 			return await this.userInfo(request, reply, user);

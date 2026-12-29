@@ -27,7 +27,10 @@ import { trackPromise } from '@/misc/promise-tracker.js';
 import { checkWordMute } from '@/misc/check-word-mute.js';
 import { isQuote, isRenote } from '@/misc/is-renote.js';
 import { shouldHideNoteByTime } from '@/misc/should-hide-note-by-time.js';
+import Logger from '@/logger.js';
 // import { escapeHtml } from '@/misc/escape-html.js';
+
+const logger = new Logger('notification');
 
 /**
  * ハードワードミュートの判定対象とする通知の種類 (他人のノートの内容を通知するもの)
@@ -209,7 +212,9 @@ export class NotificationService implements OnApplicationShutdown {
 		// 2秒経っても(今回作成した)通知が既読にならなかったら「未読の通知がありますよ」イベントを発行する
 		// テスト通知の場合は即時発行
 		const interval = notification.type === 'test' ? 0 : 2000;
-		setTimeout(interval, 'unread notification', { signal: this.#shutdownController.signal }).then(async () => {
+		// JUICE: 待たずに走らせるため、終わる前にアプリを止めるとDBの接続が切れた後にクエリが飛ぶ。
+		// 止めるときに待ってもらえるよう追跡し、失敗(通知した人がその間に消された等)は受け止めてログに出す
+		trackPromise(setTimeout(interval, 'unread notification', { signal: this.#shutdownController.signal }).then(async () => {
 			const latestReadNotificationId = await this.redisClient.get(`latestReadNotification:${notifieeId}`);
 			if (latestReadNotificationId && (latestReadNotificationId >= redisId)) return;
 
@@ -218,7 +223,9 @@ export class NotificationService implements OnApplicationShutdown {
 
 			if (type === 'follow') this.emailNotificationFollow(notifieeId, await this.usersRepository.findOneByOrFail({ id: notifierId! }));
 			if (type === 'receiveFollowRequest') this.emailNotificationReceiveFollowRequest(notifieeId, await this.usersRepository.findOneByOrFail({ id: notifierId! }));
-		}, () => { /* aborted, ignore it */ });
+		}, () => { /* aborted, ignore it */ }).catch(err => {
+			logger.error(err instanceof Error ? err : new Error(String(err)), { context: 'unread notification' });
+		}));
 
 		return notification;
 	}

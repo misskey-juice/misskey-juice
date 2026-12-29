@@ -10,9 +10,13 @@ SPDX-License-Identifier: AGPL-3.0-only
 			{{ i18n.ts._timelineDescription[src] }}
 		</MkTip>
 		<MkPostForm v-if="prefer.r.showFixedPostForm.value" :class="$style.postForm" class="_panel" fixed style="margin-bottom: var(--MI-margin);"/>
+		<!-- JUICE: Webの検索窓(MFMの「○○ 検索」と同じもの) -->
+		<div v-if="prefer.r.showFixedWebSearch.value" :class="$style.webSearch" class="_panel">
+			<MkGoogle q=""/>
+		</div>
 		<MkStreamingNotesTimeline
 			ref="tlComponent"
-			:key="src + withRenotes + effectiveWithReplies + effectiveOnlyFiles + withSensitive + localOnly + onlyNovel + relayTimelineFilter.join(',') + mediaTimelineSrc + ($i ? $i.filteredLanguages.join(',') + $i.excludeOwnNotesFromLanguageFilter : '')"
+			:key="src + withRenotes + effectiveWithReplies + effectiveOnlyFiles + withSensitive + localOnly + onlyNovel + onlyPublic + relayTimelineFilter.join(',') + mediaTimelineSrc + ($i ? $i.filteredLanguages.join(',') + $i.excludeOwnNotesFromLanguageFilter : '')"
 			:class="$style.tl"
 			:src="(src === 'media' ? mediaTimelineSrc : src.split(':')[0]) as (BasicTimelineType | 'list' | 'relay')"
 			:list="src.split(':')[1]"
@@ -23,6 +27,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			:onlyFiles="effectiveOnlyFiles"
 			:localOnly="localOnly"
 			:onlyNovel="onlyNovel"
+			:onlyPublic="(src === 'home' || src === 'social') && onlyPublic"
 			:pixelfedMode="src === 'media'"
 			:sound="true"
 		/>
@@ -39,6 +44,7 @@ import type { BasicTimelineType } from '@/timelines.js';
 import type { PageHeaderItem } from '@/types/page-header.js';
 import MkStreamingNotesTimeline from '@/components/MkStreamingNotesTimeline.vue';
 import MkPostForm from '@/components/MkPostForm.vue';
+import MkGoogle from '@/components/MkGoogle.vue';
 import * as os from '@/os.js';
 import { store } from '@/store.js';
 import { i18n } from '@/i18n.js';
@@ -220,7 +226,14 @@ const onlyNovel = computed<boolean>({
 	set: (x) => saveTlFilter('onlyNovel', x),
 });
 
+// JUICE: ホーム・ソーシャルタイムラインに、ホーム・鍵・DMの投稿を出さない
+const onlyPublic = computed<boolean>({
+	get: () => store.r.tl.value.filter.onlyPublic,
+	set: (x) => saveTlFilter('onlyPublic', x),
+});
+
 const showFixedPostForm = prefer.model('showFixedPostForm');
+const showFixedWebSearch = prefer.model('showFixedWebSearch');
 
 async function chooseList(ev: PointerEvent): Promise<void> {
 	const lists = await userListsCache.fetch();
@@ -368,6 +381,17 @@ const headerActions = computed<PageHeaderItem[]>(() => {
 				});
 			}
 
+			// JUICE: ホーム・ソーシャルタイムラインに、ホーム・鍵・DMの投稿を出さない
+			if (src.value === 'home' || src.value === 'social') {
+				menuItems.push({
+					type: 'switch',
+					icon: 'ti ti-world',
+					text: i18n.ts._juice.onlyPublicInTimeline,
+					ref: onlyPublic,
+					badge: true,
+				});
+			}
+
 			// JUICE: 「小説」フラグが付いた投稿だけに絞り込む(メディアタイムラインでも)
 			if (isBasicTimeline(src.value) || src.value === 'media') {
 				menuItems.push({
@@ -451,6 +475,12 @@ const headerActions = computed<PageHeaderItem[]>(() => {
 				type: 'switch',
 				text: i18n.ts.showFixedPostForm,
 				ref: showFixedPostForm,
+			}, {
+				// JUICE: タイムライン上部にWebの検索窓を出す
+				type: 'switch',
+				text: i18n.ts._juice.showFixedWebSearch,
+				ref: showFixedWebSearch,
+				badge: true,
 			});
 
 			os.popupMenu(menuItems, ev.currentTarget ?? ev.target);
@@ -560,6 +590,12 @@ definePage(() => ({
 }
 
 .postForm {
+	border-radius: var(--MI-radius);
+}
+
+.webSearch {
+	margin-bottom: var(--MI-margin);
+	padding: 4px 12px;
 	border-radius: var(--MI-radius);
 }
 

@@ -63,7 +63,8 @@ import MkInput from '@/components/MkInput.vue';
 import MkCaptcha from '@/components/MkCaptcha.vue';
 
 const props = defineProps<{
-	user: Misskey.entities.UserDetailed;
+	// JUICE: 承認待ちのアカウントは users/show で見えないので、表示に使う項目だけを受け取る(MkSignin.vue)
+	user: Pick<Misskey.entities.UserDetailed, 'username' | 'name' | 'avatarUrl'>;
 	needCaptcha: boolean;
 }>();
 

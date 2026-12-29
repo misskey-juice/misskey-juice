@@ -26,6 +26,8 @@
 				this._ttyDom = document.querySelector('#tty') ?? (() => {
 					const el = document.createElement('div');
 					el.id = 'tty';
+					el.setAttribute('lang', 'en');
+					el.setAttribute('translate', 'no');
 					document.body.appendChild(el);
 					return el;
 				})();
@@ -138,6 +140,10 @@
 		}
 
 		localStorage.setItem('lang', lang);
+
+		// JUICE: ページの言語をすぐに<html>へ書く(アプリの起動を待つと、その前にブラウザが
+		// 読み込み中の英語の起動ログからページを英語だと判定し、自動翻訳を勧めてしまうため)
+		document.documentElement.setAttribute('lang', lang);
 	})());
 	//#endregion
 

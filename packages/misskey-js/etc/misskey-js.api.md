@@ -876,6 +876,7 @@ export type Channels = {
             withFiles?: boolean;
             localOnly?: boolean;
             onlyNovel?: boolean;
+            onlyPublic?: boolean;
         };
         events: {
             note: (payload: Note) => void;
@@ -900,6 +901,7 @@ export type Channels = {
             withReplies?: boolean;
             withFiles?: boolean;
             onlyNovel?: boolean;
+            onlyPublic?: boolean;
         };
         events: {
             note: (payload: Note) => void;
@@ -4561,10 +4563,10 @@ type VerifyEmailRequest = operations['verify-email']['requestBody']['content']['
 // Warnings were encountered during analysis:
 //
 // src/streaming.ts:57:3 - (ae-forgotten-export) The symbol "ReconnectingWebSocket" needs to be exported by the entry point index.d.ts
-// src/streaming.types.ts:306:4 - (ae-forgotten-export) The symbol "ReversiUpdateKey" needs to be exported by the entry point index.d.ts
-// src/streaming.types.ts:321:4 - (ae-forgotten-export) The symbol "ReversiUpdateSettings" needs to be exported by the entry point index.d.ts
-// src/streaming.types.ts:331:4 - (ae-forgotten-export) The symbol "DrawRoomStrokePart" needs to be exported by the entry point index.d.ts
-// src/streaming.types.ts:338:52 - (ae-forgotten-export) The symbol "DrawStrokesPatchStep" needs to be exported by the entry point index.d.ts
+// src/streaming.types.ts:308:4 - (ae-forgotten-export) The symbol "ReversiUpdateKey" needs to be exported by the entry point index.d.ts
+// src/streaming.types.ts:323:4 - (ae-forgotten-export) The symbol "ReversiUpdateSettings" needs to be exported by the entry point index.d.ts
+// src/streaming.types.ts:333:4 - (ae-forgotten-export) The symbol "DrawRoomStrokePart" needs to be exported by the entry point index.d.ts
+// src/streaming.types.ts:340:52 - (ae-forgotten-export) The symbol "DrawStrokesPatchStep" needs to be exported by the entry point index.d.ts
 
 // (No @packageDocumentation comment for this package)
 

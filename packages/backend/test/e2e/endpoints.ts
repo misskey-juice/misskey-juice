@@ -10,7 +10,7 @@ import { describe, beforeAll, afterAll, test, expect, vi } from 'vitest';
 // node-fetch only supports it's own Blob yet
 // https://github.com/node-fetch/node-fetch/pull/1664
 import { Blob, FormData } from 'node-fetch';
-import { api, castAsError, initTestDb, post, randomString, relativeFetch, role, signup, simpleGet, uploadFile } from '../utils.js';
+import { api, castAsError, initTestDb, origin, post, randomString, relativeFetch, role, signup, simpleGet, uploadFile } from '../utils.js';
 import type * as misskey from 'misskey-js';
 import { MiUser, MiNote, MiRelay, MiFollowing, MiFollowRequest, MiUserPending, MiUserProfile } from '@/models/_.js';
 
@@ -1791,6 +1791,8 @@ describe('Endpoints', () => {
 					{ key: 'other', text: 'その他', enabled: true, order: 7, isDefault: false },
 				],
 				customSplashText: [],
+				customHeadTags: '',
+				channelFederationTagPrefix: 'juice_channel_',
 				followApprovalDefaultLocalSeconds: 0,
 				followApprovalDefaultRemoteSeconds: 0,
 				importApprovalRequiredTypes: ['following'],
@@ -2842,6 +2844,78 @@ describe('Endpoints', () => {
 			assert.deepStrictEqual(res.body, { status: 'declined', reason: 'test decline reason' });
 		});
 
+		// JUICE: 承認を待つアカウントは、モデレーター以外からは無いアカウントと同じに見え、ActivityPub・WebFingerでも返らない
+		test('承認を待つアカウントは、承認されるまでほかの人から見えない', async () => {
+			const username = randomString();
+			const signupRes = await api('signup', { username, password: 'test', reason: 'test' });
+			assert.strictEqual(signupRes.status, 200);
+
+			const list = await api('admin/juice/pending-signups', {}, alice);
+			const target = (list.body as Array<{ id: string, username: string }>).find(u => u.username === username);
+			assert.ok(target);
+
+			const missingId = 'nonexistent0000';
+			const errorCode = (body: unknown) => (body as { error?: { code?: string } } | null)?.error?.code ?? null;
+
+			const checkVisible = async (visible: boolean) => {
+				const show = await api('users/show', { userId: target.id }, bob);
+				assert.strictEqual(show.status, visible ? 200 : 404, 'users/show');
+				const showByName = await api('users/show', { username }, bob);
+				assert.strictEqual(showByName.status, visible ? 200 : 404, 'users/show(username)');
+				const showMany = await api('users/show', { userIds: [target.id] }, bob);
+				assert.strictEqual((showMany.body as unknown[]).length, visible ? 1 : 0, 'users/show(userIds)');
+
+				// ログインしていると、一度も動いていない(updatedAtが無い)アカウントは本家の仕様で出ないため、ログインせずに検索する
+				const search = await api('users/search-by-username-and-host', { username, detail: false });
+				assert.strictEqual((search.body as Array<{ id: string }>).some(u => u.id === target.id), visible, 'users/search-by-username-and-host');
+
+				const actor = await relativeFetch(`users/${target.id}`, { headers: { Accept: 'application/activity+json' } });
+				assert.strictEqual(actor.status, visible ? 200 : 404, 'ActivityPub actor');
+				const webfinger = await relativeFetch(`.well-known/webfinger?resource=acct:${username}@${new URL(origin).host}`);
+				assert.strictEqual(webfinger.status, visible ? 200 : 404, 'WebFinger');
+
+				// ユーザーIDを指定するほかのAPIも、隠している間は無いアカウントと同じ答えを返す(あること自体が分からない)
+				const expectSameAsMissing = async (label: string, call: (userId: string) => Promise<{ status: number; body: unknown }>) => {
+					const [res, missing] = await Promise.all([call(target.id), call(missingId)]);
+					if (visible) {
+						assert.notStrictEqual(errorCode(res.body), errorCode(missing.body), label);
+					} else {
+						assert.strictEqual(res.status, missing.status, label);
+						assert.strictEqual(errorCode(res.body), errorCode(missing.body), label);
+					}
+				};
+				await expectSameAsMissing('users/followers', userId => api('users/followers', { userId }, bob));
+				await expectSameAsMissing('users/following', userId => api('users/following', { userId }, bob));
+				await expectSameAsMissing('users/reactions', userId => api('users/reactions', { userId }, bob));
+				await expectSameAsMissing('users/achievements', userId => api('users/achievements', { userId }, bob));
+				await expectSameAsMissing('users/lists/list', userId => api('users/lists/list', { userId }, bob));
+				await expectSameAsMissing('ap/show', userId => api('ap/show', { uri: `${origin}/users/${userId}` }, bob));
+
+				// メンションしても、隠している間は相手として扱わない(通知も連合のMentionタグも出さない)
+				const mention = await api('notes/create', { text: `@${username} test`, visibility: 'specified' }, bob);
+				assert.strictEqual(mention.status, 200, 'notes/create');
+				const mentions = (mention.body as { createdNote: { mentions?: string[] } }).createdNote.mentions ?? [];
+				assert.strictEqual(mentions.includes(target.id), visible, 'mentions');
+			};
+
+			await checkVisible(false);
+
+			// モデレーターには見える
+			assert.strictEqual((await api('users/show', { userId: target.id }, alice)).status, 200);
+			assert.strictEqual((await api('users/followers', { userId: target.id }, alice)).status, 200);
+			assert.strictEqual((await api('users/achievements', { userId: target.id }, alice)).status, 200);
+
+			// フォローできない
+			const follow = await api('following/create', { userId: target.id }, bob);
+			assert.strictEqual(follow.status, 400);
+			assert.strictEqual(castAsError(follow.body as any).error.code, 'NO_SUCH_USER');
+
+			const approveRes = await api('admin/juice/approve-signup', { userId: target.id }, alice);
+			assert.strictEqual(approveRes.status, 204);
+
+			await checkVisible(true);
+		});
+
 		// JUICE: 承認/却下履歴一覧(admin/juice/signup-approval-history)のe2eテスト。
 		// 却下されたアカウントは物理削除されるため、username/signupReasonのスナップショットが
 		// 削除後も参照できること、reviewerが管理画面向けにのみ記録されることを確認する。
@@ -2943,6 +3017,7 @@ describe('Endpoints', () => {
 				midiPlayerMaxSize: 500 * 1024,
 				drawRoomEnabled: true,
 				drawRoomMaxRoomMegabytes: 256,
+				channelFederationTagPrefix: 'juice_channel_',
 				followApprovalDefaultLocalSeconds: 0,
 				followApprovalDefaultRemoteSeconds: 0,
 			});

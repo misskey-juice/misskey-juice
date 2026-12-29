@@ -27,6 +27,16 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<template #label>{{ i18n.ts._channel.allowRenoteToExternal }}</template>
 			</MkSwitch>
 
+			<!-- JUICE: 連合用のハッシュタグ(設定したら、このチャンネルの投稿にタグを付けて公開で連合する) -->
+			<MkInput v-model="federationTag" :spellcheck="false">
+				<template #label>{{ i18n.ts._juice.channelFederationTag }}</template>
+				<template #prefix>#{{ federationTagPrefix }}</template>
+				<template #caption>
+					<span v-if="!federationTagValid" style="color: var(--MI_THEME-error);"><i class="ti ti-alert-triangle"></i> {{ i18n.ts._juice.channelFederationTagInvalid }}</span>
+					<template v-else>{{ i18n.ts._juice.channelFederationTagCaption }}</template>
+				</template>
+			</MkInput>
+
 			<div>
 				<MkButton v-if="bannerId == null" @click="setBannerImage"><i class="ti ti-plus"></i> {{ i18n.ts._channel.setBanner }}</MkButton>
 				<div v-else-if="bannerUrl">
@@ -83,6 +93,7 @@ import MkSwitch from '@/components/MkSwitch.vue';
 import MkTextarea from '@/components/MkTextarea.vue';
 import MkDraggable from '@/components/MkDraggable.vue';
 import { useRouter } from '@/router.js';
+import { isValidChannelFederationTagInput, useChannelFederationTagPrefix } from '@/utility/juice-channel-federation-tag.js';
 
 const router = useRouter();
 
@@ -98,6 +109,10 @@ const bannerId = ref<string | null>(null);
 const color = ref('#000000');
 const isSensitive = ref(false);
 const allowRenoteToExternal = ref(true);
+const federationTag = ref('');
+// JUICE: 前に付ける文字は管理者が決める(既定はjuice_channel_)
+const federationTagPrefix = useChannelFederationTagPrefix();
+const federationTagValid = computed(() => isValidChannelFederationTagInput(federationTag.value, federationTagPrefix.value));
 const pinnedNoteIds = ref<Misskey.entities.Note['id'][]>([]);
 
 watch(() => bannerId.value, async () => {
@@ -125,6 +140,7 @@ async function fetchChannel() {
 	pinnedNoteIds.value = result.pinnedNoteIds;
 	color.value = result.color;
 	allowRenoteToExternal.value = result.allowRenoteToExternal;
+	federationTag.value = result.federationTag ?? '';
 
 	channel.value = result;
 }
@@ -148,6 +164,9 @@ function removePinnedNote(id: string) {
 }
 
 function save() {
+	// JUICE: 連合用のハッシュタグが使えない形なら送らない(入力欄の下に知らせている)
+	if (!federationTagValid.value) return;
+
 	const params = {
 		name: name.value,
 		description: description.value,
@@ -155,6 +174,7 @@ function save() {
 		color: color.value,
 		isSensitive: isSensitive.value,
 		allowRenoteToExternal: allowRenoteToExternal.value,
+		federationTag: federationTag.value.trim() === '' ? null : federationTag.value,
 	} satisfies Misskey.entities.ChannelsCreateRequest;
 
 	if (props.channelId != null) {
