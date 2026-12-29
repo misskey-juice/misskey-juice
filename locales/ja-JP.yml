@@ -4830,6 +4830,7 @@ _emojiRequestPage:
   preview: "プレビュー"
   previewCaption: "この絵文字をノートにリアクションしたときの見た目のサンプルです"
   previewSampleNoteText: "これはサンプルのノートです"
+  previewInName: "名前の横にも付けてみる"
   multipleRequestsHint: "複数の画像をまとめて選択すると、同じ画面から複数件をまとめて申請できます"
   maxItemsPerSubmission: "1回の申請でまとめて選択できるのは最大{max}件です"
   selectedCount: "選択中: {selected}/{cap}件"

@@ -18240,6 +18240,10 @@ export interface Locale extends ILocale {
          */
         "previewSampleNoteText": string;
         /**
+         * 名前の横にも付けてみる
+         */
+        "previewInName": string;
+        /**
          * 複数の画像をまとめて選択すると、同じ画面から複数件をまとめて申請できます
          */
         "multipleRequestsHint": string;

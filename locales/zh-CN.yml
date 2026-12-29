@@ -4342,6 +4342,7 @@ _emojiRequestPage:
   preview: "预览"
   previewCaption: "此表情用作笔记反应时的效果示例"
   previewSampleNoteText: "这是一条示例笔记"
+  previewInName: "也放在我的名字旁边"
   rejectReason: "驳回理由"
   replacementRequest: "设为替换申请"
   replacementRequestBadge: "替换申请"

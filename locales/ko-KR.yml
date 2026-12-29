@@ -4342,6 +4342,7 @@ _emojiRequestPage:
   preview: "미리보기"
   previewCaption: "이 이모지를 노트에 리액션했을 때의 모습 예시입니다"
   previewSampleNoteText: "이것은 예시 노트입니다"
+  previewInName: "이름 옆에도 붙여 보기"
   rejectReason: "거부 사유"
   replacementRequest: "교체 신청으로 하기"
   replacementRequestBadge: "교체 신청"

@@ -4705,6 +4705,7 @@ _emojiRequestPage:
   preview: "預覽"
   previewCaption: "使用此表情符號反應貼文時的外觀範例"
   previewSampleNoteText: "這是範例貼文"
+  previewInName: "也放在我的名字旁邊"
   multipleRequestsHint: "一次選擇多張圖片，即可在同一畫面中一併提交多個申請"
   maxItemsPerSubmission: "一次申請最多可選擇 {max} 件"
   selectedCount: "已選取：{selected}/{cap} 件"

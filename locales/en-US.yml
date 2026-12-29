@@ -4341,6 +4341,7 @@ _emojiRequestPage:
   preview: "Preview"
   previewCaption: "A sample of what this emoji looks like when used as a reaction on a note"
   previewSampleNoteText: "This is a sample note"
+  previewInName: "Also show it next to my name"
   rejectReason: "Rejection reason"
   replacementRequest: "Make this a replacement request"
   replacementRequestBadge: "Replacement request"
