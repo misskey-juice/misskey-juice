@@ -189,6 +189,36 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</MkFolder>
 		</SearchMarker>
 
+		<!-- JUICE: 画面の上を動き回るマスコット(にゃんぷっぷー) -->
+		<SearchMarker :keywords="['mascot', 'nyanpuppu', 'にゃんぷっぷー', 'shimeji', 'pet', 'cat']">
+			<MkFolder>
+				<template #label><SearchLabel>{{ i18n.ts._juice.juiceMascot }}</SearchLabel></template>
+				<div class="_gaps_m">
+					<MkPreferenceContainer k="juiceMascotEnabled">
+						<MkSwitch v-model="juiceMascotEnabled">
+							<template #label>{{ i18n.ts._juice.juiceMascotEnabled }}</template>
+							<template #caption>{{ i18n.ts._juice.juiceMascotEnabledCaption }}</template>
+						</MkSwitch>
+					</MkPreferenceContainer>
+					<MkPreferenceContainer k="juiceMascotVariant">
+						<MkSelect v-model="juiceMascotVariant" :items="juiceMascotVariantItems" :disabled="!juiceMascotEnabled">
+							<template #label>{{ i18n.ts._juice.juiceMascotVariant }}</template>
+						</MkSelect>
+					</MkPreferenceContainer>
+					<MkPreferenceContainer k="juiceMascotCount">
+						<MkSelect v-model="juiceMascotCount" :items="juiceMascotCountItems" :disabled="!juiceMascotEnabled">
+							<template #label>{{ i18n.ts._juice.juiceMascotCount }}</template>
+						</MkSelect>
+					</MkPreferenceContainer>
+					<MkPreferenceContainer k="juiceMascotSize">
+						<MkSelect v-model="juiceMascotSize" :items="juiceMascotSizeItems" :disabled="!juiceMascotEnabled">
+							<template #label>{{ i18n.ts._juice.juiceMascotSize }}</template>
+						</MkSelect>
+					</MkPreferenceContainer>
+				</div>
+			</MkFolder>
+		</SearchMarker>
+
 		<!-- JUICE: 単体の機能(サブグループを持たない)のため、他のsettingsGroup*のような
 		     カテゴリ折りたたみで包まず、トップレベルのMkFolderとして単独で表示する -->
 		<SearchMarker :keywords="['midi', 'visualizer', 'piano', 'roll', 'speed', 'polyphony']">
@@ -459,6 +489,24 @@ const widgetsSide = prefer.model('widgetsSide');
 const showFavoriteButtonInNoteFooter = prefer.model('showFavoriteButtonInNoteFooter');
 const disableNoteNyaize = prefer.model('disableNoteNyaize');
 const novelTextDownloadDisabledByDefault = prefer.model('novelTextDownloadDisabledByDefault');
+
+// JUICE: 画面の上を動き回るマスコット
+const juiceMascotEnabled = prefer.model('juiceMascotEnabled');
+const juiceMascotVariant = prefer.model('juiceMascotVariant');
+const juiceMascotCount = prefer.model('juiceMascotCount');
+const juiceMascotSize = prefer.model('juiceMascotSize');
+const juiceMascotVariantItems = [
+	{ label: i18n.ts._juice.juiceMascotVariantNormal, value: 'normal' as const },
+	{ label: i18n.ts._juice.juiceMascotVariantBlack, value: 'black' as const },
+	{ label: i18n.ts._juice.juiceMascotVariantGhost, value: 'ghost' as const },
+	{ label: i18n.ts._juice.juiceMascotVariantRandom, value: 'random' as const },
+];
+const juiceMascotCountItems = [1, 2, 3, 4, 5].map(n => ({ label: String(n), value: n }));
+const juiceMascotSizeItems = [
+	{ label: i18n.ts._juice.juiceMascotSizeSmall, value: 48 },
+	{ label: i18n.ts._juice.juiceMascotSizeMedium, value: 64 },
+	{ label: i18n.ts._juice.juiceMascotSizeLarge, value: 96 },
+];
 
 // JUICE: ノートの画面の「+」の左に置く、決めたリアクションを付けるボタン
 const QUICK_REACTION_DEFAULT = '🧡';

@@ -9463,6 +9463,14 @@ export interface Locale extends ILocale {
          */
         "midiSoundfontLicense": string;
         /**
+         * マスコットの画像
+         */
+        "mascot": string;
+        /**
+         * 画面の上を動き回るマスコット「にゃんぷっぷー」の画像は、khronoskさんの作品を使用しています。
+         */
+        "mascotText": string;
+        /**
          * 添付MIDIファイルの再生に使う音源エンジン
          */
         "midiSynth": string;
@@ -9627,6 +9635,10 @@ export interface Locale extends ILocale {
              * チャンネルに連合用のハッシュタグ(#juice_channel_○○)を設定すると、そのチャンネルの投稿を公開で連合できる
              */
             "channelFederation": string;
+            /**
+             * 設定のJUICEでオンにすると、画面の上をマスコット(にゃんぷっぷー)が動き回る
+             */
+            "mascot": string;
         };
         /**
          * どういう経路で実装されたか
@@ -16539,6 +16551,62 @@ export interface Locale extends ILocale {
          * ネコのアカウントの投稿で、「な」を「にゃ」にするなどの文字の置き換えをせずに表示します。ネコミミはそのまま出ます。この端末の表示だけが変わります
          */
         "disableNoteNyaizeCaption": string;
+        /**
+         * マスコット
+         */
+        "juiceMascot": string;
+        /**
+         * 画面の上をにゃんぷっぷーが動き回る
+         */
+        "juiceMascotEnabled": string;
+        /**
+         * にゃんぷっぷーが上から落ちてきて、タイムラインの投稿の上や画面の下を歩いたり、座ったり、画面の端を登ったりします。つまんで投げたり、つついて跳ねさせたりできます。ときどき近くに食べ物の絵文字が出てきて、食べに行きます。右クリック(長押し)で、しまったり、この設定を開いたりできます。アニメーションを減らす設定にしているときは出ません。この端末だけに反映されます。
+         */
+        "juiceMascotEnabledCaption": string;
+        /**
+         * 色
+         */
+        "juiceMascotVariant": string;
+        /**
+         * ふつう
+         */
+        "juiceMascotVariantNormal": string;
+        /**
+         * くろ
+         */
+        "juiceMascotVariantBlack": string;
+        /**
+         * おばけ
+         */
+        "juiceMascotVariantGhost": string;
+        /**
+         * 1匹ずつランダム
+         */
+        "juiceMascotVariantRandom": string;
+        /**
+         * 数
+         */
+        "juiceMascotCount": string;
+        /**
+         * 大きさ
+         */
+        "juiceMascotSize": string;
+        /**
+         * 小
+         */
+        "juiceMascotSizeSmall": string;
+        /**
+         * 中
+         */
+        "juiceMascotSizeMedium": string;
+        /**
+         * 大
+         */
+        "juiceMascotSizeLarge": string;
+        /**
+         * しまう(読み込み直すまで)
+         */
+        "juiceMascotHide": string;
         /**
          * 小説のtxtを添付したとき、初めからダウンロードさせない
          */

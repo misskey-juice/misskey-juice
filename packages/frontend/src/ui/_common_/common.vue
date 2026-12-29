@@ -89,6 +89,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <div id="iosBlurFix"></div>
 
+<!-- JUICE: 画面の上を動き回るマスコット(設定のJUICEでオンにしたとき。アニメーションを減らす設定なら出さない)。ドロワーが出ている間は、隠して止める -->
+<XJuiceMascots v-if="prefer.r.juiceMascotEnabled.value && prefer.r.animation.value && !isSafeMode" :covered="drawerMenuShowing === true || widgetsShowing === true"/>
+
 <div v-if="pendingApiRequestsCount > 0" id="wait"></div>
 
 <div v-if="dev" id="devTicker"><span style="animation: dev-ticker-blink 2s infinite;">DEV BUILD</span></div>
@@ -123,6 +126,7 @@ import { initJuiceAdminNotifications } from '@/utility/juice-admin-notifications
 
 const XStreamIndicator = defineAsyncComponent(() => import('./stream-indicator.vue'));
 const XWidgets = defineAsyncComponent(() => import('./widgets.vue'));
+const XJuiceMascots = defineAsyncComponent(() => import('./juice-mascots.vue'));
 
 const drawerMenuShowing = defineModel<boolean>('drawerMenuShowing');
 const widgetsShowing = defineModel<boolean>('widgetsShowing');

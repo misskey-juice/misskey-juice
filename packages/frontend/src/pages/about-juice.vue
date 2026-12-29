@@ -124,6 +124,22 @@ SPDX-License-Identifier: AGPL-3.0-only
 				</FormSection>
 
 				<FormSection>
+					<template #label>{{ i18n.ts._aboutJuice.mascot }}</template>
+					<div class="_gaps_s">
+						<div>{{ i18n.ts._aboutJuice.mascotText }}</div>
+						<FormLink to="https://soukun.io/@khronosk" external>
+							<template #icon><i class="ti ti-cat"></i></template>
+							khronosk
+							<template #suffix>soukun.io</template>
+						</FormLink>
+						<MkKeyValue>
+							<template #key>{{ i18n.ts.license }}</template>
+							<template #value>Apache-2.0</template>
+						</MkKeyValue>
+					</div>
+				</FormSection>
+
+				<FormSection>
 					<template #label>{{ i18n.ts._aboutJuice.inspiredBy }}</template>
 					<div class="_gaps_s">
 						<FormLink to="https://github.com/kokonect-link/cherrypick" external>
@@ -267,6 +283,7 @@ const features = [
 	{ icon: 'ti ti-metronome', text: i18n.ts._aboutJuice._features.bpmWidget },
 	{ icon: 'ti ti-input-search', text: i18n.ts._aboutJuice._features.webSearch },
 	{ icon: 'ti ti-device-tv', text: i18n.ts._aboutJuice._features.channelFederation },
+	{ icon: 'ti ti-cat', text: i18n.ts._aboutJuice._features.mascot },
 ];
 
 // JUICE: この一覧に載っている機能が、どういう経路で実装されたかをざっくり示す
