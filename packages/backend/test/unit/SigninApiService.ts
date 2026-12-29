@@ -20,7 +20,7 @@ import { SigninApiService } from '@/server/api/SigninApiService.js';
 import { RateLimiterService } from '@/server/api/RateLimiterService.js';
 import { SigninService } from '@/server/api/SigninService.js';
 import { NotificationService } from '@/core/NotificationService.js';
-import { EmailService } from '@/core/EmailService.js';
+import { EmailService } from '@/core/email/EmailService.js';
 
 class FakeLimiter {
 	public async limit() {

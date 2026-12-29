@@ -16,7 +16,7 @@ import { JuiceSettingsService } from '@/core/JuiceSettingsService.js';
 import { resolveOauthLoginSettings } from '@/models/JuiceSettings.js';
 import { OAuthLoginService } from '@/core/OAuthLoginService.js';
 import { NotificationService } from '@/core/NotificationService.js';
-import { EmailService } from '@/core/EmailService.js';
+import { EmailService } from '@/core/email/EmailService.js';
 import { EmailI18nService } from '@/core/EmailI18nService.js';
 import Logger from '@/logger.js';
 import { LoggerService } from '@/core/LoggerService.js';

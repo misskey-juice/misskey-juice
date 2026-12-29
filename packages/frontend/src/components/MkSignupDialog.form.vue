@@ -34,22 +34,11 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<template #label>{{ i18n.ts._signup.reason }}</template>
 				<template #caption>{{ i18n.tsx._signup.reasonCaption({ max: props.juicePublicSettings.signupReasonMaxLength }) }}</template>
 			</MkTextarea>
-			<MkInput v-if="showEmailField" v-model="email" :debounce="true" type="email" :spellcheck="false" required data-testid="signup-email" @change="onInputEmail" @update:modelValue="onChangeEmail">
+			<MkInput v-if="showEmailField" v-model="email" type="email" :spellcheck="false" required data-testid="signup-email">
 				<template #label>{{ i18n.ts.emailAddress }} <div v-tooltip:dialog="i18n.ts._signup.emailAddressInfo" class="_button _help"><i class="ti ti-help-circle"></i></div></template>
 				<template #prefix><i class="ti ti-mail"></i></template>
 				<template #caption>
-					<span v-if="emailState === 'wait'" style="color:#999"><MkLoading :em="true"/> {{ i18n.ts.checking }}</span>
-					<span v-else-if="emailState === 'ok'" style="color: var(--MI_THEME-success)"><i class="ti ti-check ti-fw"></i> {{ i18n.ts.available }}</span>
-					<span v-else-if="emailState === 'unavailable:used'" style="color: var(--MI_THEME-error)"><i class="ti ti-alert-triangle ti-fw"></i> {{ i18n.ts._emailUnavailable.used }}</span>
-					<span v-else-if="emailState === 'unavailable:format'" style="color: var(--MI_THEME-error)"><i class="ti ti-alert-triangle ti-fw"></i> {{ i18n.ts._emailUnavailable.format }}</span>
-					<span v-else-if="emailState === 'unavailable:disposable'" style="color: var(--MI_THEME-error)"><i class="ti ti-alert-triangle ti-fw"></i> {{ i18n.ts._emailUnavailable.disposable }}</span>
-					<span v-else-if="emailState === 'unavailable:banned'" style="color: var(--MI_THEME-error)"><i class="ti ti-alert-triangle ti-fw"></i> {{ i18n.ts._emailUnavailable.banned }}</span>
-					<span v-else-if="emailState === 'unavailable:mx'" style="color: var(--MI_THEME-error)"><i class="ti ti-alert-triangle ti-fw"></i> {{ i18n.ts._emailUnavailable.mx }}</span>
-					<span v-else-if="emailState === 'unavailable:smtp'" style="color: var(--MI_THEME-error)"><i class="ti ti-alert-triangle ti-fw"></i> {{ i18n.ts._emailUnavailable.smtp }}</span>
-					<span v-else-if="emailState === 'unavailable:plusTag'" style="color: var(--MI_THEME-error)"><i class="ti ti-alert-triangle ti-fw"></i> {{ i18n.ts._emailUnavailable.plusTag }}</span>
-					<span v-else-if="emailState === 'unavailable:gmailDot'" style="color: var(--MI_THEME-error)"><i class="ti ti-alert-triangle ti-fw"></i> {{ i18n.ts._emailUnavailable.gmailDot }}</span>
-					<span v-else-if="emailState === 'unavailable'" style="color: var(--MI_THEME-error)"><i class="ti ti-alert-triangle ti-fw"></i> {{ i18n.ts.unavailable }}</span>
-					<span v-else-if="emailState === 'error'" style="color: var(--MI_THEME-error)"><i class="ti ti-alert-triangle ti-fw"></i> {{ i18n.ts.error }}</span>
+					<span v-if="emailRejection != null" style="color: var(--MI_THEME-error)" data-testid="signup-email-rejection"><i class="ti ti-alert-triangle ti-fw"></i> {{ emailRejection }}</span>
 				</template>
 			</MkInput>
 			<MkSelect v-if="showEmailField" v-model="emailLang" :items="langs.map(x => ({ label: x[1], value: x[0] }))" data-testid="signup-email-lang">
@@ -195,7 +184,10 @@ function pickDefaultEmailLang(): string {
 
 const emailLang = ref<string>(pickDefaultEmailLang());
 const usernameState = ref<null | 'wait' | 'ok' | 'unavailable' | 'error' | 'invalid-format' | 'min-range' | 'max-range'>(null);
-const emailState = ref<null | 'wait' | 'ok' | 'unavailable:used' | 'unavailable:format' | 'unavailable:disposable' | 'unavailable:banned' | 'unavailable:mx' | 'unavailable:smtp' | 'unavailable:plusTag' | 'unavailable:gmailDot' | 'unavailable' | 'error'>(null);
+// JUICE: 登録の受付(signup)が理由を付けて断ったアドレスと、その理由の文。
+// 欄がそのアドレスのままの間だけ、理由を欄の下に出して、送れなくする(送信中に書き換えたアドレスには付けない)
+const rejectedEmail = ref<{ address: string; text: string } | null>(null);
+const emailRejection = computed((): string | null => rejectedEmail.value?.address === email.value ? rejectedEmail.value.text : null);
 const passwordStrength = ref<'' | 'low' | 'medium' | 'high'>('');
 const passwordRetypeState = ref<null | 'match' | 'not-match'>(null);
 const submitting = ref<boolean>(false);
@@ -205,7 +197,6 @@ const reCaptchaResponse = ref<string | null>(null);
 const turnstileResponse = ref<string | null>(null);
 const testcaptchaResponse = ref<string | null>(null);
 let usernameAbortController: AbortController | null = null;
-let emailAbortController: AbortController | null = null;
 
 // 招待コードでの登録は、招待した時点でモデレーターの信任があるため承認式登録をバイパスする
 // (mode 未指定時、単一フォームでの動的出し分けに使う)
@@ -241,7 +232,8 @@ const shouldDisableSubmitting = computed((): boolean => {
 		instance.enableRecaptcha && !reCaptchaResponse.value ||
 		instance.enableTurnstile && !turnstileResponse.value ||
 		instance.enableTestcaptcha && !testcaptchaResponse.value ||
-		showEmailField.value && emailState.value !== 'ok' ||
+		showEmailField.value && email.value === '' ||
+		showEmailField.value && emailRejection.value != null ||
 		showInvitationField.value && invitationCode.value === '' ||
 		showReasonField.value && props.juicePublicSettings.signupReasonRequired && reason.value.trim() === '' ||
 		showReasonField.value && reason.value.length > props.juicePublicSettings.signupReasonMaxLength ||
@@ -313,55 +305,17 @@ function onChangeUsername(): void {
 	});
 }
 
-// 入力欄は debounce されていて email が更新されるのは遅延後なので、
-// それまでの間に前のアドレスの確認結果で送信できてしまわないよう、打鍵の時点で状態をクリアする
-function onInputEmail(ev: Event): void {
-	// type="email" は前後の空白を取り除くので、打鍵しても値が変わらないことがある。
-	// その場合は update:modelValue が来ないので、状態を維持するか、クリア済みならここで確認し直す
-	if ((ev.target as HTMLInputElement).value === email.value) {
-		if (emailState.value === null) onChangeEmail();
-		return;
+// JUICE: メールアドレスを断る理由のうち、+タグ・Gmailのドットの禁止に当たるときだけ、サーバーが理由を返す(SignupApiService)。
+// アドレスの書き方だけで決まる理由なので、この2つに限って返ってくる。使用済みなど、ほかの理由は返らない
+async function readEmailRejection(res: Response): Promise<string | null> {
+	const body: unknown = await res.json().catch(() => null);
+	if (typeof body !== 'object' || body == null || !('message' in body)) return null;
+
+	switch (body.message) {
+		case 'EMAIL_PLUS_TAG_NOT_ALLOWED': return i18n.ts._emailUnavailable.plusTag;
+		case 'EMAIL_GMAIL_DOT_NOT_ALLOWED': return i18n.ts._emailUnavailable.gmailDot;
+		default: return null;
 	}
-
-	emailAbortController?.abort();
-	emailAbortController = null;
-	emailState.value = null;
-}
-
-function onChangeEmail(): void {
-	// 前の値の問い合わせの結果で状態を上書きしないよう中断する
-	emailAbortController?.abort();
-	emailAbortController = null;
-
-	if (email.value === '') {
-		emailState.value = null;
-		return;
-	}
-
-	emailState.value = 'wait';
-	const abortController = new AbortController();
-	emailAbortController = abortController;
-
-	misskeyApi('email-address/available', {
-		emailAddress: email.value,
-	}, undefined, abortController.signal).then(result => {
-		if (abortController.signal.aborted) return;
-		emailState.value = result.available ? 'ok' :
-			result.reason === 'used' ? 'unavailable:used' :
-			result.reason === 'format' ? 'unavailable:format' :
-			result.reason === 'disposable' ? 'unavailable:disposable' :
-			result.reason === 'banned' ? 'unavailable:banned' :
-			result.reason === 'mx' ? 'unavailable:mx' :
-			result.reason === 'smtp' ? 'unavailable:smtp' :
-			result.reason === 'plusTag' ? 'unavailable:plusTag' :
-			result.reason === 'gmailDot' ? 'unavailable:gmailDot' :
-			'unavailable';
-	}).catch((err) => {
-		if (abortController.signal.aborted) return;
-		if (err.name !== 'AbortError') {
-			emailState.value = 'error';
-		}
-	});
 }
 
 function onChangePassword(): void {
@@ -385,7 +339,7 @@ function onChangePasswordRetype(): void {
 
 async function onSubmit(): Promise<void> {
 	if (submitting.value) return;
-	if (instance.emailRequiredForSignup && emailState.value !== 'ok') return;
+	if (instance.emailRequiredForSignup && email.value === '') return;
 	submitting.value = true;
 
 	const signupPayload: Misskey.entities.SignupRequest = {
@@ -446,14 +400,18 @@ async function onSubmit(): Promise<void> {
 				}
 			}
 		}
-	} else {
-		onSignupApiError();
+	} else if (res) {
+		// JUICE: 理由が返ってきたとき(メールアドレスの書き方で断られたとき)は、その文を出す。
+		// resが無いとき(通信の失敗)は、上のcatchがもうエラーを出している
+		const rejection = await readEmailRejection(res);
+		rejectedEmail.value = rejection != null && signupPayload.emailAddress != null ? { address: signupPayload.emailAddress, text: rejection } : null;
+		onSignupApiError(rejection ?? undefined);
 	}
 
 	submitting.value = false;
 }
 
-function onSignupApiError() {
+function onSignupApiError(text: string = i18n.ts.somethingHappened) {
 	submitting.value = false;
 	hcaptcha.value?.reset?.();
 	mcaptcha.value?.reset?.();
@@ -463,7 +421,7 @@ function onSignupApiError() {
 
 	os.alert({
 		type: 'error',
-		text: i18n.ts.somethingHappened,
+		text,
 	});
 }
 </script>

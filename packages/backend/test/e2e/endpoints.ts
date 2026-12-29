@@ -9,7 +9,7 @@ import * as assert from 'assert';
 import { describe, beforeAll, afterAll, test, expect, vi } from 'vitest';
 // node-fetch only supports it's own Blob yet
 // https://github.com/node-fetch/node-fetch/pull/1664
-import { Blob } from 'node-fetch';
+import { Blob, FormData } from 'node-fetch';
 import { api, castAsError, initTestDb, post, randomString, relativeFetch, role, signup, simpleGet, uploadFile } from '../utils.js';
 import type * as misskey from 'misskey-js';
 import { MiUser, MiNote, MiRelay, MiFollowing, MiFollowRequest, MiUserPending, MiUserProfile } from '@/models/_.js';
@@ -152,6 +152,18 @@ describe('Endpoints', () => {
 			});
 
 			assert.strictEqual(res.status, 200);
+		});
+
+		test('削除処理中のユーザーはサインインできない', async () => {
+			const user = await signup({ username: 'deletedsignin', password: 'deletedsignin' });
+			await api('i/delete-account', { password: 'deletedsignin' }, user);
+
+			const res = await api('signin-flow', {
+				username: 'deletedsignin',
+				password: 'deletedsignin',
+			});
+
+			assert.strictEqual(res.status, 404);
 		});
 	});
 
@@ -724,6 +736,17 @@ describe('Endpoints', () => {
 			assert.strictEqual(res.status, 200);
 			assert.strictEqual(typeof res.body === 'object' && !Array.isArray(res.body), true);
 			assert.strictEqual(res.body!.name, '192.jpg');
+		});
+
+		test('ファイルの後にだけ認証トークンがある場合は拒否する', async () => {
+			const body = new FormData();
+			body.append('file', new Blob(['test']), 'test.txt');
+			body.append('i', alice.token);
+
+			const res = await relativeFetch('api/drive/files/create', { method: 'POST', body });
+
+			assert.strictEqual(res.status, 401);
+			assert.strictEqual(castAsError(await res.json() as Record<string, unknown>).error.code, 'CREDENTIAL_REQUIRED');
 		});
 
 		test('ファイルに名前を付けられる', async () => {
@@ -1563,47 +1586,88 @@ describe('Endpoints', () => {
 		});
 	});
 
-	describe('email-address/available (JUICE)', () => {
-		test('+タグを禁止すると、既存のアカウントが無くても+を含むアドレスは使えない', async () => {
-			await api('admin/juice/update-settings', { blockEmailPlusAliasRegistration: true }, alice);
+	// JUICE: 本家が email-address/available を無くしたので、登録の受付(signup)で確かめる。
+	// +タグ・Gmailのドットの禁止で断るときだけ理由が返る(アドレスの書き方だけで決まる理由なので)。ほかの理由は返らない
+	describe('メールアドレスの別名の禁止 (JUICE)', () => {
+		const signupWith = (emailAddress: string) => api('signup', { username: randomString(), password: 'test', emailAddress });
+		// 理由を付けて断ったときは { statusCode, error, message } が返り、messageが理由。理由を付けないときは本文が無い
+		const rejectionOf = (res: { body: unknown }) => (res.body as { message?: string } | null)?.message ?? null;
+
+		test('+タグを禁止すると、既存のアカウントが無くても+を含むアドレスでは登録を受け付けない', async () => {
+			await api('admin/update-meta', { emailRequiredForSignup: true }, alice);
 			try {
-				const plus = await api('email-address/available', { emailAddress: 'nobody-juice+1@example.com' }, alice);
-				assert.strictEqual(plus.status, 200);
-				assert.deepStrictEqual(plus.body, { available: false, reason: 'plusTag' });
+				await api('admin/juice/update-settings', { blockEmailPlusAliasRegistration: true }, alice);
+				try {
+					const rejected = await signupWith('nobody-juice+1@example.com');
+					assert.strictEqual(rejected.status, 400);
+					assert.strictEqual(rejectionOf(rejected), 'EMAIL_PLUS_TAG_NOT_ALLOWED');
+					assert.strictEqual((await signupWith('nobody-juice@example.com')).status, 204);
+				} finally {
+					await api('admin/juice/update-settings', { blockEmailPlusAliasRegistration: false }, alice);
+				}
 
-				const plain = await api('email-address/available', { emailAddress: 'nobody-juice@example.com' }, alice);
-				assert.strictEqual(plain.status, 200);
-				assert.deepStrictEqual(plain.body, { available: true, reason: null });
+				assert.strictEqual((await signupWith('nobody-juice+1@example.com')).status, 204);
 			} finally {
-				await api('admin/juice/update-settings', { blockEmailPlusAliasRegistration: false }, alice);
+				await api('admin/update-meta', { emailRequiredForSignup: false }, alice);
 			}
-
-			const off = await api('email-address/available', { emailAddress: 'nobody-juice+1@example.com' }, alice);
-			assert.deepStrictEqual(off.body, { available: true, reason: null });
 		});
-	});
 
-	describe('email-address/available (JUICE, Gmail dot)', () => {
-		test('Gmailのドットを禁止すると、既存のアカウントが無くても.を含むGmailのアドレスは使えない(ほかのドメインは使える)', async () => {
-			await api('admin/juice/update-settings', { blockEmailDotAliasRegistration: true }, alice);
+		test('Gmailのドットを禁止すると、既存のアカウントが無くても.を含むGmailのアドレスでは登録を受け付けない(ほかのドメインは受け付ける)', async () => {
+			await api('admin/update-meta', { emailRequiredForSignup: true }, alice);
 			try {
-				const gmailDot = await api('email-address/available', { emailAddress: 'no.body.juice@Gmail.com' }, alice);
-				assert.deepStrictEqual(gmailDot.body, { available: false, reason: 'gmailDot' });
+				await api('admin/juice/update-settings', { blockEmailDotAliasRegistration: true }, alice);
+				try {
+					for (const address of ['no.body.juice@Gmail.com', 'no.body.juice@googlemail.com']) {
+						const rejected = await signupWith(address);
+						assert.strictEqual(rejected.status, 400);
+						assert.strictEqual(rejectionOf(rejected), 'EMAIL_GMAIL_DOT_NOT_ALLOWED');
+					}
+					assert.strictEqual((await signupWith('nobodyjuice@gmail.com')).status, 204);
+					assert.strictEqual((await signupWith('no.body.juice@example.com')).status, 204);
+				} finally {
+					await api('admin/juice/update-settings', { blockEmailDotAliasRegistration: false }, alice);
+				}
 
-				const googlemailDot = await api('email-address/available', { emailAddress: 'no.body.juice@googlemail.com' }, alice);
-				assert.deepStrictEqual(googlemailDot.body, { available: false, reason: 'gmailDot' });
-
-				const gmailPlain = await api('email-address/available', { emailAddress: 'nobodyjuice@gmail.com' }, alice);
-				assert.deepStrictEqual(gmailPlain.body, { available: true, reason: null });
-
-				const otherDot = await api('email-address/available', { emailAddress: 'no.body.juice@example.com' }, alice);
-				assert.deepStrictEqual(otherDot.body, { available: true, reason: null });
+				assert.strictEqual((await signupWith('no.body.juice@gmail.com')).status, 204);
 			} finally {
-				await api('admin/juice/update-settings', { blockEmailDotAliasRegistration: false }, alice);
+				await api('admin/update-meta', { emailRequiredForSignup: false }, alice);
 			}
+		});
 
-			const off = await api('email-address/available', { emailAddress: 'no.body.juice@gmail.com' }, alice);
-			assert.deepStrictEqual(off.body, { available: true, reason: null });
+		test('ほかの理由(使用済み・形式)で断るときは理由を返さず、禁止に当たるアドレスは使用済みかどうかに関係なく同じ理由を返す', async () => {
+			const connection = await initTestDb(true);
+			const profiles = connection.getRepository(MiUserProfile);
+			const owner = await signup();
+			const used = `used-juice-${randomString()}`;
+			await profiles.update({ userId: owner.id }, { email: `${used}@example.com`, emailVerified: true });
+
+			await api('admin/update-meta', { emailRequiredForSignup: true }, alice);
+			try {
+				for (const address of [`${used}@example.com`, 'not-an-address']) {
+					const rejected = await signupWith(address);
+					assert.strictEqual(rejected.status, 400);
+					assert.strictEqual(rejectionOf(rejected), null);
+				}
+
+				await api('admin/juice/update-settings', { blockEmailPlusAliasRegistration: true }, alice);
+				try {
+					// 使用済みのアドレスの別名でも、だれも使っていないアドレスと同じ答えになる(答えから使用済みかどうかが分からない)
+					for (const address of [`${used}+1@example.com`, `unused-juice-${randomString()}+1@example.com`]) {
+						const rejected = await signupWith(address);
+						assert.strictEqual(rejected.status, 400);
+						assert.strictEqual(rejectionOf(rejected), 'EMAIL_PLUS_TAG_NOT_ALLOWED');
+					}
+
+					// 使用済みのアドレスそのものは、禁止がオンでも理由を返さない
+					const rejected = await signupWith(`${used}@example.com`);
+					assert.strictEqual(rejected.status, 400);
+					assert.strictEqual(rejectionOf(rejected), null);
+				} finally {
+					await api('admin/juice/update-settings', { blockEmailPlusAliasRegistration: false }, alice);
+				}
+			} finally {
+				await api('admin/update-meta', { emailRequiredForSignup: false }, alice);
+			}
 		});
 	});
 

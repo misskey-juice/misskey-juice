@@ -26,7 +26,7 @@ import { UserAuthService } from '@/core/UserAuthService.js';
 import { CaptchaService } from '@/core/CaptchaService.js';
 import { LoggerService } from '@/core/LoggerService.js';
 import { NotificationService } from '@/core/NotificationService.js';
-import { EmailService } from '@/core/EmailService.js';
+import { EmailService } from '@/core/email/EmailService.js';
 import { EmailI18nService } from '@/core/EmailI18nService.js';
 import { FastifyReplyError } from '@/misc/fastify-reply-error.js';
 import { RateLimiterService } from './RateLimiterService.js';
@@ -135,7 +135,7 @@ export class SigninApiService {
 			host: IsNull(),
 		}) as MiLocalUser;
 
-		if (user == null) {
+		if (user == null || user.isDeleted) {
 			return error(404, {
 				id: '6cc579cc-885d-43d8-95c2-b8c7fc963280',
 			});

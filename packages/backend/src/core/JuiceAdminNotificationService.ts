@@ -14,6 +14,10 @@ import type Logger from '@/logger.js';
 import type { Packed } from '@/misc/json-schema.js';
 import type { ImportRequestType } from '@/models/ImportRequest.js';
 
+// JUICE: 新着を知らせる対象のロールポリシー。これを個別に持つユーザーは、モデレーターでなくても
+// adminストリームにつなげる(server/api/stream/Connection.ts)
+export const juiceAdminNotificationPolicies = ['canApproveEmojiRequests', 'canApproveAvatarDecorationRequests', 'canApproveImportRequests', 'canApproveSignups', 'canProcessContactForms'] as const;
+
 // JUICE: 絵文字申請・承認式登録申請が来たことをモデレータに通知する。
 // AbuseReportNotificationService(通報の通知)と同じ「モデレータ一覧取得→admin streamへpublish→
 // SystemWebhookへenqueue」というパターンを、通報ほど複雑な通知先カスタマイズ(メール等)を必要としない
@@ -48,7 +52,7 @@ export class JuiceAdminNotificationService {
 	 * 通知先から漏れる(RoleService.getModeratorIdsのincludeRootは既定false)ため必須
 	 */
 	@bindThis
-	private async getRecipientIds(policyName: 'canApproveEmojiRequests' | 'canApproveAvatarDecorationRequests' | 'canApproveImportRequests' | 'canApproveSignups' | 'canProcessContactForms'): Promise<string[]> {
+	private async getRecipientIds(policyName: typeof juiceAdminNotificationPolicies[number]): Promise<string[]> {
 		const [moderatorIds, policyHolderIds] = await Promise.all([
 			this.roleService.getModeratorIds({ includeAdmins: true, includeRoot: true, excludeExpire: true }),
 			this.roleService.getUserIdsWithRolePolicy(policyName, { excludeExpire: true }),

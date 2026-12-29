@@ -155,6 +155,25 @@ describe('お問い合わせフォーム', () => {
 			});
 		});
 
+		test('受け付けられないメールアドレスは、形式の誤りとは別のエラーで断る', async () => {
+			// JUICE: 詳細なメール検証(既定で有効)は、メールを受け取れないドメインのアドレスを断る。
+			// .invalid は名前解決できないことが決められているTLD(RFC 6761)なので、ネットワークの状態によらず断られる
+			await failedApiCall({
+				endpoint: 'contact-form/submit',
+				parameters: {
+					subject: 'テスト件名',
+					content: validContent,
+					replyMethod: 'email',
+					email: 'someone@contact-form-test.invalid',
+				},
+				user: undefined,
+			}, {
+				status: 400,
+				code: 'EMAIL_UNAVAILABLE',
+				id: '5fa4c53b-388b-40cb-9432-45182d7c601f',
+			});
+		});
+
 		test('存在しないカテゴリは送信できない', async () => {
 			await failedApiCall({
 				endpoint: 'contact-form/submit',
