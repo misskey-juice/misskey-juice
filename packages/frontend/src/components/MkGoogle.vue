@@ -4,11 +4,14 @@ SPDX-License-Identifier: AGPL-3.0-only
 -->
 
 <template>
-<div :class="$style.root">
-	<input v-model="query" :class="$style.input" type="search" :placeholder="q" :aria-label="i18n.ts.search">
+<!-- JUICE: Enterでも検索できるようにformにする(タイムライン上部・ウィジェットの検索窓でも使う) -->
+<form :class="$style.root" @submit.prevent="search">
+	<input v-model="query" :class="$style.input" type="search" :placeholder="q || i18n.ts.search" :aria-label="i18n.ts.search">
 	<!-- JUICE: 検索エンジンはユーザーの設定で選べる(ボタンにその名前を出す) -->
-	<button :class="$style.button" @click="search"><i class="ti ti-search"></i> {{ i18n.tsx._juice.searchWithEngine({ engine: engineName }) }}</button>
-</div>
+	<!-- JUICE: 狭いところ(ウィジェット)では虫眼鏡だけにする。名前はツールチップと読み上げに出す -->
+	<button v-if="iconOnly" :class="$style.button" type="submit" :title="buttonLabel" :aria-label="buttonLabel"><i class="ti ti-search"></i></button>
+	<button v-else :class="$style.button" type="submit"><i class="ti ti-search"></i> {{ buttonLabel }}</button>
+</form>
 </template>
 
 <script lang="ts" setup>
@@ -19,6 +22,7 @@ import { buildSearchUrl, searchEngineName } from '@/utility/juice-search-engines
 
 const props = defineProps<{
 	q: string;
+	iconOnly?: boolean;
 }>();
 
 const query = ref(props.q);
@@ -27,8 +31,11 @@ const engineName = computed(() => searchEngineName(prefer.r.mfmSearchEngine.valu
 watch(() => props.q, (v) => {
 	query.value = v;
 });
+const buttonLabel = computed(() => i18n.tsx._juice.searchWithEngine({ engine: engineName.value }));
 
 const search = () => {
+	// JUICE: 空のまま押したときは何もしない(タイムライン上部・ウィジェットの検索窓は空から始まる)
+	if (query.value.trim() === '') return;
 	window.open(buildSearchUrl(prefer.s.mfmSearchEngine, prefer.s.mfmSearchEngineCustomUrl, query.value), '_blank', 'noopener');
 };
 </script>

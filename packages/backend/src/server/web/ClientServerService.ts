@@ -67,6 +67,7 @@ import { BiosPage } from './views/bios.js';
 import { CliPage } from './views/cli.js';
 import { FlushPage } from './views/flush.js';
 import { ErrorPage } from './views/error.js';
+import { registerJuiceGames } from './juice-games.js';
 
 import type { FastifyError, FastifyInstance, FastifyPluginOptions, FastifyReply } from 'fastify';
 
@@ -289,6 +290,9 @@ export class ClientServerService {
 			decorateReply: false,
 		});
 
+		// JUICE: サーバーに置いたHTMLのゲームを配る
+		registerJuiceGames(fastify, this.config.rootDir);
+
 		fastify.register((fastify, options, done) => {
 			fastify.register(fastifyStatic, {
 				root: this.tarball,
@@ -475,6 +479,8 @@ export class ClientServerService {
 				host: host ?? IsNull(),
 				isSuspended: false,
 				requireSigninToViewContents: false,
+				// JUICE: 承認式新規登録で、まだ承認されていないアカウントはいないものとして扱う
+				approved: true,
 			});
 
 			if (user == null) return null;
@@ -539,6 +545,8 @@ export class ClientServerService {
 				usernameLower: username.toLowerCase(),
 				host: host ?? IsNull(),
 				isSuspended: false,
+				// JUICE: 承認式新規登録で、まだ承認されていないアカウントはいないものとして扱う
+				approved: true,
 			});
 
 			vary(reply.raw, 'Accept');
@@ -583,6 +591,8 @@ export class ClientServerService {
 				id: request.params.user,
 				host: IsNull(),
 				isSuspended: false,
+				// JUICE: 承認式新規登録で、まだ承認されていないアカウントはいないものとして扱う
+				approved: true,
 			});
 
 			if (user == null) {
@@ -870,6 +880,8 @@ export class ClientServerService {
 
 			const user = await this.usersRepository.findOneBy({
 				id: request.params.user,
+				// JUICE: 承認式新規登録で、まだ承認されていないアカウントはいないものとして扱う
+				approved: true,
 			});
 
 			if (user == null) return;

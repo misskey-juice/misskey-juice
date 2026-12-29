@@ -14,6 +14,7 @@ import { MiUserProfile } from '@/models/UserProfile.js';
 import { IdService } from '@/core/IdService.js';
 import { MiUserKeypair } from '@/models/UserKeypair.js';
 import { MiUsedUsername } from '@/models/UsedUsername.js';
+import { MiSignupApprovalCheck } from '@/models/SignupApprovalCheck.js';
 import { generateNativeUserToken } from '@/misc/token.js';
 import { UserEntityService } from '@/core/entities/UserEntityService.js';
 import { bindThis } from '@/decorators.js';
@@ -58,6 +59,9 @@ export class SignupService {
 		approved?: boolean;
 		signupReason?: string | null;
 		emailLang?: string | null;
+		// JUICE: 承認を待つアカウントの、審査の状況を確かめるためのコード。アカウントと同じトランザクションで記録する
+		// (別々に書くと、間で失敗したときに、コードの無い承認待ちのアカウントが残るため)
+		approvalCheckCode?: string;
 	}) {
 		const { username, password, passwordHash, host } = opts;
 		let hash = passwordHash;
@@ -167,10 +171,26 @@ export class SignupService {
 				createdAt: new Date(),
 				username: username.toLowerCase(),
 			}));
+
+			// JUICE: username・signupReasonは、却下でuserの行が消えた後も履歴に出せるよう、写しを残しておく
+			if (opts.approvalCheckCode != null) {
+				await transactionalEntityManager.insert(MiSignupApprovalCheck, {
+					id: this.idService.gen(),
+					code: opts.approvalCheckCode,
+					userId: account.id,
+					status: 'pending',
+					username: account.username,
+					signupReason: opts.signupReason ?? null,
+				});
+			}
 		});
 
-		this.usersChart.update(account, true);
-		this.userService.notifySystemWebhook(account, 'userCreated');
+		// JUICE: 承認を待つアカウントは、承認したとき(admin/juice/approve-signup)にユーザーの統計に数えてWebhookを送る。
+		// 申請の時点で数えると、却下した申請まで「新しいユーザー」として数えられ、Webhookも届いてしまうため
+		if (account.approved) {
+			this.usersChart.update(account, true);
+			this.userService.notifySystemWebhook(account, 'userCreated');
+		}
 
 		if (this.meta.rootUserId == null) {
 			await this.metaService.update({ rootUserId: account.id });

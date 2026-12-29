@@ -9,8 +9,8 @@ import * as assert from 'assert';
 import { describe, beforeAll, afterAll, test, expect, vi } from 'vitest';
 // node-fetch only supports it's own Blob yet
 // https://github.com/node-fetch/node-fetch/pull/1664
-import { Blob } from 'node-fetch';
-import { api, castAsError, initTestDb, post, randomString, relativeFetch, role, signup, simpleGet, uploadFile } from '../utils.js';
+import { Blob, FormData } from 'node-fetch';
+import { api, castAsError, initTestDb, origin, post, randomString, relativeFetch, role, signup, simpleGet, uploadFile } from '../utils.js';
 import type * as misskey from 'misskey-js';
 import { MiUser, MiNote, MiRelay, MiFollowing, MiFollowRequest, MiUserPending, MiUserProfile } from '@/models/_.js';
 
@@ -152,6 +152,18 @@ describe('Endpoints', () => {
 			});
 
 			assert.strictEqual(res.status, 200);
+		});
+
+		test('削除処理中のユーザーはサインインできない', async () => {
+			const user = await signup({ username: 'deletedsignin', password: 'deletedsignin' });
+			await api('i/delete-account', { password: 'deletedsignin' }, user);
+
+			const res = await api('signin-flow', {
+				username: 'deletedsignin',
+				password: 'deletedsignin',
+			});
+
+			assert.strictEqual(res.status, 404);
 		});
 	});
 
@@ -724,6 +736,17 @@ describe('Endpoints', () => {
 			assert.strictEqual(res.status, 200);
 			assert.strictEqual(typeof res.body === 'object' && !Array.isArray(res.body), true);
 			assert.strictEqual(res.body!.name, '192.jpg');
+		});
+
+		test('ファイルの後にだけ認証トークンがある場合は拒否する', async () => {
+			const body = new FormData();
+			body.append('file', new Blob(['test']), 'test.txt');
+			body.append('i', alice.token);
+
+			const res = await relativeFetch('api/drive/files/create', { method: 'POST', body });
+
+			assert.strictEqual(res.status, 401);
+			assert.strictEqual(castAsError(await res.json() as Record<string, unknown>).error.code, 'CREDENTIAL_REQUIRED');
 		});
 
 		test('ファイルに名前を付けられる', async () => {
@@ -1563,47 +1586,88 @@ describe('Endpoints', () => {
 		});
 	});
 
-	describe('email-address/available (JUICE)', () => {
-		test('+タグを禁止すると、既存のアカウントが無くても+を含むアドレスは使えない', async () => {
-			await api('admin/juice/update-settings', { blockEmailPlusAliasRegistration: true }, alice);
+	// JUICE: 本家が email-address/available を無くしたので、登録の受付(signup)で確かめる。
+	// +タグ・Gmailのドットの禁止で断るときだけ理由が返る(アドレスの書き方だけで決まる理由なので)。ほかの理由は返らない
+	describe('メールアドレスの別名の禁止 (JUICE)', () => {
+		const signupWith = (emailAddress: string) => api('signup', { username: randomString(), password: 'test', emailAddress });
+		// 理由を付けて断ったときは { statusCode, error, message } が返り、messageが理由。理由を付けないときは本文が無い
+		const rejectionOf = (res: { body: unknown }) => (res.body as { message?: string } | null)?.message ?? null;
+
+		test('+タグを禁止すると、既存のアカウントが無くても+を含むアドレスでは登録を受け付けない', async () => {
+			await api('admin/update-meta', { emailRequiredForSignup: true }, alice);
 			try {
-				const plus = await api('email-address/available', { emailAddress: 'nobody-juice+1@example.com' }, alice);
-				assert.strictEqual(plus.status, 200);
-				assert.deepStrictEqual(plus.body, { available: false, reason: 'plusTag' });
+				await api('admin/juice/update-settings', { blockEmailPlusAliasRegistration: true }, alice);
+				try {
+					const rejected = await signupWith('nobody-juice+1@example.com');
+					assert.strictEqual(rejected.status, 400);
+					assert.strictEqual(rejectionOf(rejected), 'EMAIL_PLUS_TAG_NOT_ALLOWED');
+					assert.strictEqual((await signupWith('nobody-juice@example.com')).status, 204);
+				} finally {
+					await api('admin/juice/update-settings', { blockEmailPlusAliasRegistration: false }, alice);
+				}
 
-				const plain = await api('email-address/available', { emailAddress: 'nobody-juice@example.com' }, alice);
-				assert.strictEqual(plain.status, 200);
-				assert.deepStrictEqual(plain.body, { available: true, reason: null });
+				assert.strictEqual((await signupWith('nobody-juice+1@example.com')).status, 204);
 			} finally {
-				await api('admin/juice/update-settings', { blockEmailPlusAliasRegistration: false }, alice);
+				await api('admin/update-meta', { emailRequiredForSignup: false }, alice);
 			}
-
-			const off = await api('email-address/available', { emailAddress: 'nobody-juice+1@example.com' }, alice);
-			assert.deepStrictEqual(off.body, { available: true, reason: null });
 		});
-	});
 
-	describe('email-address/available (JUICE, Gmail dot)', () => {
-		test('Gmailのドットを禁止すると、既存のアカウントが無くても.を含むGmailのアドレスは使えない(ほかのドメインは使える)', async () => {
-			await api('admin/juice/update-settings', { blockEmailDotAliasRegistration: true }, alice);
+		test('Gmailのドットを禁止すると、既存のアカウントが無くても.を含むGmailのアドレスでは登録を受け付けない(ほかのドメインは受け付ける)', async () => {
+			await api('admin/update-meta', { emailRequiredForSignup: true }, alice);
 			try {
-				const gmailDot = await api('email-address/available', { emailAddress: 'no.body.juice@Gmail.com' }, alice);
-				assert.deepStrictEqual(gmailDot.body, { available: false, reason: 'gmailDot' });
+				await api('admin/juice/update-settings', { blockEmailDotAliasRegistration: true }, alice);
+				try {
+					for (const address of ['no.body.juice@Gmail.com', 'no.body.juice@googlemail.com']) {
+						const rejected = await signupWith(address);
+						assert.strictEqual(rejected.status, 400);
+						assert.strictEqual(rejectionOf(rejected), 'EMAIL_GMAIL_DOT_NOT_ALLOWED');
+					}
+					assert.strictEqual((await signupWith('nobodyjuice@gmail.com')).status, 204);
+					assert.strictEqual((await signupWith('no.body.juice@example.com')).status, 204);
+				} finally {
+					await api('admin/juice/update-settings', { blockEmailDotAliasRegistration: false }, alice);
+				}
 
-				const googlemailDot = await api('email-address/available', { emailAddress: 'no.body.juice@googlemail.com' }, alice);
-				assert.deepStrictEqual(googlemailDot.body, { available: false, reason: 'gmailDot' });
-
-				const gmailPlain = await api('email-address/available', { emailAddress: 'nobodyjuice@gmail.com' }, alice);
-				assert.deepStrictEqual(gmailPlain.body, { available: true, reason: null });
-
-				const otherDot = await api('email-address/available', { emailAddress: 'no.body.juice@example.com' }, alice);
-				assert.deepStrictEqual(otherDot.body, { available: true, reason: null });
+				assert.strictEqual((await signupWith('no.body.juice@gmail.com')).status, 204);
 			} finally {
-				await api('admin/juice/update-settings', { blockEmailDotAliasRegistration: false }, alice);
+				await api('admin/update-meta', { emailRequiredForSignup: false }, alice);
 			}
+		});
 
-			const off = await api('email-address/available', { emailAddress: 'no.body.juice@gmail.com' }, alice);
-			assert.deepStrictEqual(off.body, { available: true, reason: null });
+		test('ほかの理由(使用済み・形式)で断るときは理由を返さず、禁止に当たるアドレスは使用済みかどうかに関係なく同じ理由を返す', async () => {
+			const connection = await initTestDb(true);
+			const profiles = connection.getRepository(MiUserProfile);
+			const owner = await signup();
+			const used = `used-juice-${randomString()}`;
+			await profiles.update({ userId: owner.id }, { email: `${used}@example.com`, emailVerified: true });
+
+			await api('admin/update-meta', { emailRequiredForSignup: true }, alice);
+			try {
+				for (const address of [`${used}@example.com`, 'not-an-address']) {
+					const rejected = await signupWith(address);
+					assert.strictEqual(rejected.status, 400);
+					assert.strictEqual(rejectionOf(rejected), null);
+				}
+
+				await api('admin/juice/update-settings', { blockEmailPlusAliasRegistration: true }, alice);
+				try {
+					// 使用済みのアドレスの別名でも、だれも使っていないアドレスと同じ答えになる(答えから使用済みかどうかが分からない)
+					for (const address of [`${used}+1@example.com`, `unused-juice-${randomString()}+1@example.com`]) {
+						const rejected = await signupWith(address);
+						assert.strictEqual(rejected.status, 400);
+						assert.strictEqual(rejectionOf(rejected), 'EMAIL_PLUS_TAG_NOT_ALLOWED');
+					}
+
+					// 使用済みのアドレスそのものは、禁止がオンでも理由を返さない
+					const rejected = await signupWith(`${used}@example.com`);
+					assert.strictEqual(rejected.status, 400);
+					assert.strictEqual(rejectionOf(rejected), null);
+				} finally {
+					await api('admin/juice/update-settings', { blockEmailPlusAliasRegistration: false }, alice);
+				}
+			} finally {
+				await api('admin/update-meta', { emailRequiredForSignup: false }, alice);
+			}
 		});
 	});
 
@@ -1727,6 +1791,8 @@ describe('Endpoints', () => {
 					{ key: 'other', text: 'その他', enabled: true, order: 7, isDefault: false },
 				],
 				customSplashText: [],
+				customHeadTags: '',
+				channelFederationTagPrefix: 'juice_channel_',
 				followApprovalDefaultLocalSeconds: 0,
 				followApprovalDefaultRemoteSeconds: 0,
 				importApprovalRequiredTypes: ['following'],
@@ -2778,6 +2844,78 @@ describe('Endpoints', () => {
 			assert.deepStrictEqual(res.body, { status: 'declined', reason: 'test decline reason' });
 		});
 
+		// JUICE: 承認を待つアカウントは、モデレーター以外からは無いアカウントと同じに見え、ActivityPub・WebFingerでも返らない
+		test('承認を待つアカウントは、承認されるまでほかの人から見えない', async () => {
+			const username = randomString();
+			const signupRes = await api('signup', { username, password: 'test', reason: 'test' });
+			assert.strictEqual(signupRes.status, 200);
+
+			const list = await api('admin/juice/pending-signups', {}, alice);
+			const target = (list.body as Array<{ id: string, username: string }>).find(u => u.username === username);
+			assert.ok(target);
+
+			const missingId = 'nonexistent0000';
+			const errorCode = (body: unknown) => (body as { error?: { code?: string } } | null)?.error?.code ?? null;
+
+			const checkVisible = async (visible: boolean) => {
+				const show = await api('users/show', { userId: target.id }, bob);
+				assert.strictEqual(show.status, visible ? 200 : 404, 'users/show');
+				const showByName = await api('users/show', { username }, bob);
+				assert.strictEqual(showByName.status, visible ? 200 : 404, 'users/show(username)');
+				const showMany = await api('users/show', { userIds: [target.id] }, bob);
+				assert.strictEqual((showMany.body as unknown[]).length, visible ? 1 : 0, 'users/show(userIds)');
+
+				// ログインしていると、一度も動いていない(updatedAtが無い)アカウントは本家の仕様で出ないため、ログインせずに検索する
+				const search = await api('users/search-by-username-and-host', { username, detail: false });
+				assert.strictEqual((search.body as Array<{ id: string }>).some(u => u.id === target.id), visible, 'users/search-by-username-and-host');
+
+				const actor = await relativeFetch(`users/${target.id}`, { headers: { Accept: 'application/activity+json' } });
+				assert.strictEqual(actor.status, visible ? 200 : 404, 'ActivityPub actor');
+				const webfinger = await relativeFetch(`.well-known/webfinger?resource=acct:${username}@${new URL(origin).host}`);
+				assert.strictEqual(webfinger.status, visible ? 200 : 404, 'WebFinger');
+
+				// ユーザーIDを指定するほかのAPIも、隠している間は無いアカウントと同じ答えを返す(あること自体が分からない)
+				const expectSameAsMissing = async (label: string, call: (userId: string) => Promise<{ status: number; body: unknown }>) => {
+					const [res, missing] = await Promise.all([call(target.id), call(missingId)]);
+					if (visible) {
+						assert.notStrictEqual(errorCode(res.body), errorCode(missing.body), label);
+					} else {
+						assert.strictEqual(res.status, missing.status, label);
+						assert.strictEqual(errorCode(res.body), errorCode(missing.body), label);
+					}
+				};
+				await expectSameAsMissing('users/followers', userId => api('users/followers', { userId }, bob));
+				await expectSameAsMissing('users/following', userId => api('users/following', { userId }, bob));
+				await expectSameAsMissing('users/reactions', userId => api('users/reactions', { userId }, bob));
+				await expectSameAsMissing('users/achievements', userId => api('users/achievements', { userId }, bob));
+				await expectSameAsMissing('users/lists/list', userId => api('users/lists/list', { userId }, bob));
+				await expectSameAsMissing('ap/show', userId => api('ap/show', { uri: `${origin}/users/${userId}` }, bob));
+
+				// メンションしても、隠している間は相手として扱わない(通知も連合のMentionタグも出さない)
+				const mention = await api('notes/create', { text: `@${username} test`, visibility: 'specified' }, bob);
+				assert.strictEqual(mention.status, 200, 'notes/create');
+				const mentions = (mention.body as { createdNote: { mentions?: string[] } }).createdNote.mentions ?? [];
+				assert.strictEqual(mentions.includes(target.id), visible, 'mentions');
+			};
+
+			await checkVisible(false);
+
+			// モデレーターには見える
+			assert.strictEqual((await api('users/show', { userId: target.id }, alice)).status, 200);
+			assert.strictEqual((await api('users/followers', { userId: target.id }, alice)).status, 200);
+			assert.strictEqual((await api('users/achievements', { userId: target.id }, alice)).status, 200);
+
+			// フォローできない
+			const follow = await api('following/create', { userId: target.id }, bob);
+			assert.strictEqual(follow.status, 400);
+			assert.strictEqual(castAsError(follow.body as any).error.code, 'NO_SUCH_USER');
+
+			const approveRes = await api('admin/juice/approve-signup', { userId: target.id }, alice);
+			assert.strictEqual(approveRes.status, 204);
+
+			await checkVisible(true);
+		});
+
 		// JUICE: 承認/却下履歴一覧(admin/juice/signup-approval-history)のe2eテスト。
 		// 却下されたアカウントは物理削除されるため、username/signupReasonのスナップショットが
 		// 削除後も参照できること、reviewerが管理画面向けにのみ記録されることを確認する。
@@ -2879,6 +3017,7 @@ describe('Endpoints', () => {
 				midiPlayerMaxSize: 500 * 1024,
 				drawRoomEnabled: true,
 				drawRoomMaxRoomMegabytes: 256,
+				channelFederationTagPrefix: 'juice_channel_',
 				followApprovalDefaultLocalSeconds: 0,
 				followApprovalDefaultRemoteSeconds: 0,
 			});

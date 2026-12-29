@@ -9463,6 +9463,14 @@ export interface Locale extends ILocale {
          */
         "midiSoundfontLicense": string;
         /**
+         * マスコットの画像
+         */
+        "mascot": string;
+        /**
+         * 画面の上を動き回るマスコット「にゃんぷっぷー」の画像は、khronoskさんの作品を使用しています。
+         */
+        "mascotText": string;
+        /**
          * 添付MIDIファイルの再生に使う音源エンジン
          */
         "midiSynth": string;
@@ -9619,6 +9627,18 @@ export interface Locale extends ILocale {
              * BPM計測ウィジェット(タップ・タイムラインや通知の速さでBPMを測り、メトロノームを鳴らせる)
              */
             "bpmWidget": string;
+            /**
+             * Webの検索窓を、タイムライン上部やウィジェットに置ける(MFMの「○○ 検索」と同じ検索エンジンを使う)
+             */
+            "webSearch": string;
+            /**
+             * チャンネルに連合用のハッシュタグ(#juice_channel_○○)を設定すると、そのチャンネルの投稿を公開で連合できる
+             */
+            "channelFederation": string;
+            /**
+             * 設定のJUICEでオンにすると、画面の上をマスコット(にゃんぷっぷー)が動き回る
+             */
+            "mascot": string;
         };
         /**
          * どういう経路で実装されたか
@@ -10884,6 +10904,32 @@ export interface Locale extends ILocale {
              */
             "matureBonsai": string;
         };
+    };
+    "_juiceGames": {
+        /**
+         * 作った人: {name}
+         */
+        "credit": ParameterizedString<"name">;
+        /**
+         * 操作方法
+         */
+        "controls": string;
+        /**
+         * 保存データを読み込めなかったため、今回はセーブや設定を保存しません。
+         */
+        "noSave": string;
+        /**
+         * ログインすると、セーブや設定が保存されます。
+         */
+        "noSaveSignIn": string;
+        /**
+         * 保存データが大きすぎるため、いまのセーブや設定は保存されていません。
+         */
+        "saveTooLarge": string;
+        /**
+         * 全画面表示
+         */
+        "fullscreen": string;
     };
     "_aboutMisskey": {
         /**
@@ -12326,6 +12372,10 @@ export interface Locale extends ILocale {
          * BPM計測
          */
         "bpm": string;
+        /**
+         * Web検索
+         */
+        "webSearch": string;
     };
     "_widgetOptions": {
         /**
@@ -15911,6 +15961,10 @@ export interface Locale extends ILocale {
              */
             "saturation": string;
             /**
+             * ホワイトバランス
+             */
+            "whiteBalance": string;
+            /**
              * 最大値
              */
             "max": string;
@@ -16497,6 +16551,62 @@ export interface Locale extends ILocale {
          * ネコのアカウントの投稿で、「な」を「にゃ」にするなどの文字の置き換えをせずに表示します。ネコミミはそのまま出ます。この端末の表示だけが変わります
          */
         "disableNoteNyaizeCaption": string;
+        /**
+         * マスコット
+         */
+        "juiceMascot": string;
+        /**
+         * 画面の上をにゃんぷっぷーが動き回る
+         */
+        "juiceMascotEnabled": string;
+        /**
+         * にゃんぷっぷーが上から落ちてきて、タイムラインの投稿の上や画面の下を歩いたり、座ったり、画面の端を登ったりします。つまんで投げたり、つついて跳ねさせたりできます。ときどき近くに食べ物の絵文字が出てきて、食べに行きます。右クリック(長押し)で、しまったり、この設定を開いたりできます。アニメーションを減らす設定にしているときは出ません。この端末だけに反映されます。
+         */
+        "juiceMascotEnabledCaption": string;
+        /**
+         * 色
+         */
+        "juiceMascotVariant": string;
+        /**
+         * ふつう
+         */
+        "juiceMascotVariantNormal": string;
+        /**
+         * くろ
+         */
+        "juiceMascotVariantBlack": string;
+        /**
+         * おばけ
+         */
+        "juiceMascotVariantGhost": string;
+        /**
+         * 1匹ずつランダム
+         */
+        "juiceMascotVariantRandom": string;
+        /**
+         * 数
+         */
+        "juiceMascotCount": string;
+        /**
+         * 大きさ
+         */
+        "juiceMascotSize": string;
+        /**
+         * 小
+         */
+        "juiceMascotSizeSmall": string;
+        /**
+         * 中
+         */
+        "juiceMascotSizeMedium": string;
+        /**
+         * 大
+         */
+        "juiceMascotSizeLarge": string;
+        /**
+         * しまう(読み込み直すまで)
+         */
+        "juiceMascotHide": string;
         /**
          * 小説のtxtを添付したとき、初めからダウンロードさせない
          */
@@ -17558,6 +17668,34 @@ export interface Locale extends ILocale {
          */
         "customSplashTextLineTooLong": ParameterizedString<"n">;
         /**
+         * ページの<head>
+         */
+        "customHeadTagsTitle": string;
+        /**
+         * <head>に追加するタグ
+         */
+        "customHeadTags": string;
+        /**
+         * 全てのページの<head>に追加するタグです。サイトの所有確認やOGP(<meta property="og:type" content="website">など)に使えます。<meta>と<link>だけが反映され、それ以外のタグ(<script>など)は無視されます。ノートやユーザーのページなど、元から同じ名前のmetaを出しているページでは、そちらが優先されます。
+         */
+        "customHeadTagsDescription": string;
+        /**
+         * {max}文字までです。
+         */
+        "customHeadTagsTooLong": ParameterizedString<"max">;
+        /**
+         * クッキーの画像を変える
+         */
+        "clickerChangeCookieImage": string;
+        /**
+         * 元のクッキーに戻す
+         */
+        "clickerResetCookieImage": string;
+        /**
+         * 画像のファイルを選んでください。
+         */
+        "clickerCookieImageNotImage": string;
+        /**
          * ウィジェットの表示位置
          */
         "widgetsSide": string;
@@ -17678,7 +17816,7 @@ export interface Locale extends ILocale {
          */
         "mfmSearchEngine": string;
         /**
-         * 「○○ 検索」の検索窓で、検索ボタンを押したときに開く検索エンジンです。この設定は自分の画面だけに反映されます。
+         * 「○○ 検索」の検索窓や、タイムライン上部・ウィジェットの検索で、検索ボタンを押したときに開く検索エンジンです。この設定は自分の画面だけに反映されます。
          */
         "mfmSearchEngineCaption": string;
         /**
@@ -17861,6 +17999,42 @@ export interface Locale extends ILocale {
          * ローカルユーザーの投稿だけ表示
          */
         "localOnlyInHomeTimeline": string;
+        /**
+         * ホーム・鍵・DMの投稿を出さない
+         */
+        "onlyPublicInTimeline": string;
+        /**
+         * タイムライン上部にWeb検索を表示する
+         */
+        "showFixedWebSearch": string;
+        /**
+         * 連合用のハッシュタグ
+         */
+        "channelFederationTag": string;
+        /**
+         * 設定すると、このチャンネルの投稿の最後にこのハッシュタグが付いて、ほかのサーバーにも公開で届きます(投稿ごとに「連合なし」にもできます)。空にすると、今まで通り連合しません。
+         */
+        "channelFederationTagCaption": string;
+        /**
+         * 使えるのは英数字と _ だけです(50文字まで)。
+         */
+        "channelFederationTagInvalid": string;
+        /**
+         * このチャンネルの投稿は {tag} を付けて、ほかのサーバーにも届きます。
+         */
+        "channelFederatedInfo": ParameterizedString<"tag">;
+        /**
+         * チャンネルの連合
+         */
+        "channelFederationSettingsTitle": string;
+        /**
+         * 連合用のハッシュタグの前に付ける文字
+         */
+        "channelFederationTagPrefix": string;
+        /**
+         * チャンネルの連合用のハッシュタグの前に付けます(#この文字+チャンネルで決めた文字)。英数字と _ だけ、50文字までです。空にすると、チャンネルで決めた文字だけになります。変えると、これからの投稿に付くタグが変わります(今までの投稿はそのままです)。
+         */
+        "channelFederationTagPrefixDescription": string;
         /**
          * {n}件選択中
          */

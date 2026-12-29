@@ -49,11 +49,13 @@ export class OAuthLinkCallbackApiService {
 
 	@bindThis
 	public async callback(request: FastifyRequest, reply: FastifyReply) {
-		try {
-			await this.rateLimiterService.limit({ key: 'oauth-link-callback', duration: 1000 * 60, max: 60, minInterval: 250 }, getIpHash(request.ip));
-		} catch (_) {
-			reply.code(429);
-			return;
+		// JUICE: 上限に達したことは、例外ではなく戻り値で知らされる
+		if (this.config.enableIpRateLimit) {
+			const rateLimit = await this.rateLimiterService.limit({ key: 'oauth-link-callback', duration: 1000 * 60, max: 60, minInterval: 250 }, getIpHash(request.ip));
+			if (rateLimit != null) {
+				reply.code(429);
+				return;
+			}
 		}
 
 		const query = request.query as { code?: string; state?: string; error?: string };

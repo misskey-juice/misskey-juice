@@ -62,6 +62,8 @@ api-docs.json
 *.code-workspace
 .DS_Store
 /files
+# JUICE: サーバーに置くHTMLのゲーム(Misskey Games)
+/juice-games
 ormconfig.json
 temp
 /packages/frontend/src/**/*.stories.ts

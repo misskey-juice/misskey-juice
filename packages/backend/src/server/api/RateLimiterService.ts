@@ -73,7 +73,7 @@ export class RateLimiterService {
 			return null;
 		}
 
-		// JUICE: ApiCallService.call()の`factor > 0`ガード(factor<=0のロールはlimit()自体を
+		// JUICE: ApiCallService.checkAccess()の`factor > 0`ガード(factor<=0のロールはlimit()自体を
 		// 呼ばずレート制限を完全にバイパスする)と挙動を一致させる。ここで弾かないと、
 		// factor<=0のとき max<=0 になり「本日あと0回」と誤表示してしまう
 		// (実際には無制限に送信できるにもかかわらず)

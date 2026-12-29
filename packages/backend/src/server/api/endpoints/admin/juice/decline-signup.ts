@@ -4,13 +4,18 @@
  */
 
 import { Inject, Injectable } from '@nestjs/common';
+import { DataSource } from 'typeorm';
 import { Endpoint } from '@/server/api/endpoint-base.js';
-import type { SignupApprovalChecksRepository, UsedUsernamesRepository, UserProfilesRepository, UsersRepository } from '@/models/_.js';
+import { MiSignupApprovalCheck } from '@/models/SignupApprovalCheck.js';
+import { MiUsedUsername } from '@/models/UsedUsername.js';
+import { MiUser } from '@/models/User.js';
+import type { SignupApprovalChecksRepository, UserProfilesRepository, UsersRepository } from '@/models/_.js';
 import { DI } from '@/di-symbols.js';
 import { ApiError } from '@/server/api/error.js';
 import { ModerationLogService } from '@/core/ModerationLogService.js';
-import { EmailService } from '@/core/EmailService.js';
+import { EmailService } from '@/core/email/EmailService.js';
 import { EmailI18nService } from '@/core/EmailI18nService.js';
+import { GlobalEventService } from '@/core/GlobalEventService.js';
 
 export const meta = {
 	tags: ['admin'],
@@ -55,15 +60,16 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 		@Inject(DI.userProfilesRepository)
 		private userProfilesRepository: UserProfilesRepository,
 
-		@Inject(DI.usedUsernamesRepository)
-		private usedUsernamesRepository: UsedUsernamesRepository,
-
 		@Inject(DI.signupApprovalChecksRepository)
 		private signupApprovalChecksRepository: SignupApprovalChecksRepository,
+
+		@Inject(DI.db)
+		private db: DataSource,
 
 		private moderationLogService: ModerationLogService,
 		private emailService: EmailService,
 		private emailI18nService: EmailI18nService,
+		private globalEventService: GlobalEventService,
 	) {
 		super(meta, paramDef, async (ps, me) => {
 			const user = await this.usersRepository.findOneBy({ id: ps.userId });
@@ -93,8 +99,43 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 			// JUICE: 冒頭のapprovedチェックとこの削除の間に同時に承認(admin/juice/approve-signup)が
 			// 割り込むTOCTOUを防ぐため、WHERE句にapproved=falseを含めた条件付きDELETEで原子的に排他する。
 			// メール送信・ログ記録等の副作用は、この削除が実際に成功した場合にのみ行う
-			const deleteResult = await this.usersRepository.delete({ id: user.id, approved: false });
-			if (deleteResult.affected === 0) throw new ApiError(meta.errors.alreadyApproved);
+			//
+			// JUICE: アカウントの削除・引換コードの状態・ユーザー名の解放は、途中で落ちても食い違わない
+			// (アカウントは消えたのに「審査待ち」のまま残る・ユーザー名が使えないまま残る)よう、まとめて書く
+			const declined = await this.db.transaction(async em => {
+				const deleteResult = await em.delete(MiUser, { id: user.id, approved: false });
+				if (deleteResult.affected === 0) return false;
+
+				// ユーザー行を削除した後に引換コードの状態を更新する(JUICE)。
+				// FKはON DELETE SET NULLなので、削除後もこのレコード自体は残り、
+				// メールアドレスを持たない申請者でもコードから却下された理由を確認できる。
+				// ただしuserIdカラム自体は削除と同時にNULLへ更新されてしまっているため、
+				// 削除前に控えておいたidで更新対象を特定する
+				if (check != null) {
+					await em.update(MiSignupApprovalCheck, { id: check.id }, {
+						status: 'declined',
+						reason: ps.reason,
+						reviewerId: me.id,
+						reviewedAt: new Date(),
+					});
+				}
+
+				// 却下されたアカウントは一度も承認されておらず実質的に使われていないため、
+				// 通常のアカウント削除(used_usernameを残してユーザー名の再利用を防ぐ)とは異なり、
+				// 却下後は同じユーザー名で再度登録申請できるようにする。
+				// usernameLower は select: false のため findOneBy では取得できておらず、
+				// SignupService と同じ username.toLowerCase() で代用する
+				await em.delete(MiUsedUsername, { username: user.username.toLowerCase() });
+				return true;
+			});
+			if (!declined) {
+				// 割り込んだのが承認ならアカウントは承認済みになっていて、却下ならアカウントはもう無い
+				const exists = await this.usersRepository.existsBy({ id: user.id });
+				throw new ApiError(exists ? meta.errors.alreadyApproved : meta.errors.noSuchUser);
+			}
+
+			// JUICE: キャッシュしているユーザーの情報を捨てさせる
+			this.globalEventService.publishInternalEvent('localUserUpdated', { id: user.id });
 
 			if (profile?.email != null) {
 				const lang = await this.emailI18nService.resolveLang(profile.emailLang);
@@ -110,27 +151,6 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 				userHost: user.host,
 				reason: ps.reason,
 			});
-
-			// ユーザー行を削除した後に引換コードの状態を更新する(JUICE)。
-			// FKはON DELETE SET NULLなので、削除後もこのレコード自体は残り、
-			// メールアドレスを持たない申請者でもコードから却下された理由を確認できる。
-			// ただしuserIdカラム自体は削除と同時にNULLへ更新されてしまっているため、
-			// 削除前に控えておいたidで更新対象を特定する
-			if (check != null) {
-				await this.signupApprovalChecksRepository.update({ id: check.id }, {
-					status: 'declined',
-					reason: ps.reason,
-					reviewerId: me.id,
-					reviewedAt: new Date(),
-				});
-			}
-
-			// 却下されたアカウントは一度も承認されておらず実質的に使われていないため、
-			// 通常のアカウント削除(used_usernameを残してユーザー名の再利用を防ぐ)とは異なり、
-			// 却下後は同じユーザー名で再度登録申請できるようにする。
-			// usernameLower は select: false のため findOneBy では取得できておらず、
-			// SignupService と同じ username.toLowerCase() で代用する
-			await this.usedUsernamesRepository.delete({ username: user.username.toLowerCase() });
 		});
 	}
 }

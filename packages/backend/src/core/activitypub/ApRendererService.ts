@@ -24,7 +24,7 @@ import { MfmService } from '@/core/MfmService.js';
 import { UserEntityService } from '@/core/entities/UserEntityService.js';
 import { DriveFileEntityService } from '@/core/entities/DriveFileEntityService.js';
 import type { MiUserKeypair } from '@/models/UserKeypair.js';
-import type { UsersRepository, UserProfilesRepository, NotesRepository, DriveFilesRepository, PollsRepository, MiMeta, EmojisRepository } from '@/models/_.js';
+import type { UsersRepository, UserProfilesRepository, NotesRepository, DriveFilesRepository, PollsRepository, MiMeta, EmojisRepository, ChannelsRepository } from '@/models/_.js';
 import { bindThis } from '@/decorators.js';
 import { CustomEmojiService } from '@/core/CustomEmojiService.js';
 import { IdService } from '@/core/IdService.js';
@@ -78,6 +78,9 @@ export class ApRendererService {
 
 		@Inject(DI.emojisRepository)
 		private emojisRepository: EmojisRepository,
+
+		@Inject(DI.channelsRepository)
+		private channelsRepository: ChannelsRepository,
 
 		private customEmojiService: CustomEmojiService,
 		private userEntityService: UserEntityService,
@@ -562,6 +565,9 @@ export class ApRendererService {
 
 		const { content, noMisskeyContent } = this.apMfmService.getNoteHtml(note, extraHtml);
 
+		// JUICE
+		const channelIsSensitive = note.channelId != null && await this.channelsRepository.exists({ where: { id: note.channelId, isSensitive: true } });
+
 		const emojis = await this.getEmojis(note.emojis);
 		const apemojis = emojis.filter(emoji => !emoji.localOnly).map(emoji => this.renderEmoji(emoji));
 
@@ -619,7 +625,8 @@ export class ApRendererService {
 			cc,
 			inReplyTo,
 			attachment: files.map(x => this.renderDocument(x)),
-			sensitive: note.cw != null || allFiles.some(file => file.isSensitive),
+			// JUICE: センシティブなチャンネルの投稿(連合用のハッシュタグを付けて連合したもの)も、ほかのサーバーで隠してもらう
+			sensitive: note.cw != null || allFiles.some(file => file.isSensitive) || channelIsSensitive,
 			tag,
 			...asPoll,
 		};

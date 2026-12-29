@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+/* global CLIENT_ENTRY, CLIENT_MODULE_PRELOADS, LANGS, window, document, navigator, localStorage, URL, URLSearchParams, console */
+
 'use strict';
 
 // ブロックの中に入れないと、定義した変数がブラウザのグローバルスコープに登録されてしまい邪魔なので
@@ -24,6 +26,8 @@
 				this._ttyDom = document.querySelector('#tty') ?? (() => {
 					const el = document.createElement('div');
 					el.id = 'tty';
+					el.setAttribute('lang', 'en');
+					el.setAttribute('translate', 'no');
 					document.body.appendChild(el);
 					return el;
 				})();
@@ -136,12 +140,28 @@
 		}
 
 		localStorage.setItem('lang', lang);
+
+		// JUICE: ページの言語をすぐに<html>へ書く(アプリの起動を待つと、その前にブラウザが
+		// 読み込み中の英語の起動ログからページを英語だと判定し、自動翻訳を勧めてしまうため)
+		document.documentElement.setAttribute('lang', lang);
 	})());
 	//#endregion
 
 	//#region Script
+	const scriptUrl = file => `/vite/${file.replace(/^scripts\//, lang + '/')}`;
+
+	// 言語が確定次第、DOMContentLoaded を待つ間に起動に必要なモジュールを取得しておく
+	if (CLIENT_ENTRY) {
+		for (const file of [CLIENT_ENTRY, ...CLIENT_MODULE_PRELOADS]) {
+			const link = document.createElement('link');
+			link.rel = 'modulepreload';
+			link.href = scriptUrl(file);
+			document.head.appendChild(link);
+		}
+	}
+
 	async function importAppScript() {
-		await import(CLIENT_ENTRY ? `/vite/${CLIENT_ENTRY.replace('scripts', lang)}` : '/vite/src/_boot_.ts')
+		await import(CLIENT_ENTRY ? scriptUrl(CLIENT_ENTRY) : '/vite/src/_boot_.ts')
 			.catch(async e => {
 				console.error(e);
 				renderError('APP_IMPORT', e);

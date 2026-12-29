@@ -646,6 +646,51 @@ describe('ActivityPub', () => {
 				}
 			});
 		});
+
+		// JUICE: 連合用のハッシュタグを付けて連合したチャンネルの投稿のうち、センシティブなチャンネルのものは、ほかのサーバーで隠してもらう
+		describe('チャンネルの投稿', () => {
+			const channelNote = (channelId: string | null) => ({
+				id: genAidx(Date.now()),
+				userId: 'author',
+				text: 'hello\n\n#juice_channel_test',
+				cw: null,
+				visibility: 'public',
+				visibleUserIds: [],
+				mentions: [],
+				mentionedRemoteUsers: '[]',
+				tags: ['juice_channel_test'],
+				emojis: [],
+				fileIds: [],
+				isNovel: false,
+				isAIGenerated: false,
+				hasPoll: false,
+				replyId: null,
+				renoteId: null,
+				lang: null,
+				localOnly: false,
+				channelId,
+			} as unknown as MiNote);
+
+			const mockChannelSensitive = (isSensitive: boolean) => {
+				const repo = (rendererService as unknown as { channelsRepository: { exists: unknown } }).channelsRepository;
+				return vi.spyOn(repo as { exists: (...args: unknown[]) => unknown }, 'exists').mockResolvedValue(isSensitive);
+			};
+
+			test('センシティブなチャンネルの投稿はsensitiveにする', async () => {
+				mockChannelSensitive(true);
+				const rendered = await rendererService.renderNote(channelNote('channel1'), false);
+				assert.strictEqual(rendered.sensitive, true);
+				assert.ok((rendered.tag as { type: string; name?: string }[]).some(t => t.type === 'Hashtag' && t.name === '#juice_channel_test'));
+			});
+
+			test('センシティブでないチャンネル・チャンネルの外の投稿はそのまま', async () => {
+				const spy = mockChannelSensitive(false);
+				assert.strictEqual((await rendererService.renderNote(channelNote('channel1'), false)).sensitive, false);
+				spy.mockClear();
+				assert.strictEqual((await rendererService.renderNote(channelNote(null), false)).sensitive, false);
+				assert.strictEqual(spy.mock.calls.length, 0);
+			});
+		});
 	});
 
 	describe('Featured', () => {
@@ -672,7 +717,7 @@ describe('ActivityPub', () => {
 			}
 		});
 
-		test('Fetch featured notes from IActor pointing to another remote server', async () => {
+		test('Ignore featured notes from IActor pointing to another remote server', async () => {
 			const actor1 = createRandomActor();
 			actor1.featured = `${actor1.id}/collections/featured`;
 			const actor2 = createRandomActor({ actorHost: 'https://host2.test' });
@@ -691,18 +736,56 @@ describe('ActivityPub', () => {
 
 			await personService.createPerson(actor1.id, resolver);
 
-			// actor2Note is from a different server and needs to be fetched again
+			// actor2Note is from a different server and must not be fetched
 			assert.deepStrictEqual(
 				resolver.remoteGetTrials(),
-				[actor1.id, actor1.featured, actor2Note.id, actor2.id],
+				[actor1.id, actor1.featured],
 			);
 
 			const note = await noteService.fetchNote(actor2Note.id);
-			assert.ok(note);
+			assert.strictEqual(note, null);
+		});
 
-			// Reflects the original content instead of the fraud
-			assert.strictEqual(note.text, 'test test foo');
-			assert.strictEqual(note.uri, actor2Note.id);
+		test('Ignore featured collection on another remote server', async () => {
+			const actor = createRandomActor();
+			actor.featured = 'https://host2.test/collections/featured';
+
+			const featured = createRandomFeaturedCollection(actor, 5);
+
+			resolver.register(actor.id, actor);
+			resolver.register(actor.featured, featured);
+
+			await personService.createPerson(actor.id, resolver);
+
+			assert.deepStrictEqual(resolver.remoteGetTrials(), [actor.id]);
+		});
+
+		test('Limit the number of featured items to resolve', async () => {
+			const actor = createRandomActor();
+			actor.featured = `${actor.id}/collections/featured`;
+
+			const notes = createRandomNotes(actor, 300);
+			const featured: ICollection = {
+				'@context': 'https://www.w3.org/ns/activitystreams',
+				type: 'Collection',
+				id: actor.featured,
+				totalItems: notes.length,
+				items: notes.map(note => note.id),
+			};
+
+			resolver.register(actor.id, actor);
+			resolver.register(actor.featured, featured);
+			for (const note of notes) {
+				resolver.register(note.id, note);
+			}
+
+			await personService.createPerson(actor.id, resolver);
+
+			// Only the first 5 notes are fetched
+			assert.deepStrictEqual(
+				resolver.remoteGetTrials(),
+				[actor.id, actor.featured, ...notes.slice(0, 5).map(note => note.id)],
+			);
 		});
 
 		test('Fetch a note that is a featured note of the attributed actor', async () => {
@@ -718,6 +801,32 @@ describe('ActivityPub', () => {
 
 			const note = await noteService.createNote(firstNote.id as string, undefined, resolver);
 			assert.strictEqual(note?.uri, firstNote.id);
+		});
+	});
+
+	describe('Quote', () => {
+		test('Resolve the quoted note with the same resolver', async () => {
+			const actor = createRandomActor();
+			const quoted = createRandomNote(actor);
+			const note: NonTransientIPost = {
+				...createRandomNote(actor),
+				_misskey_quote: quoted.id,
+			};
+
+			resolver.register(actor.id, actor);
+			resolver.register(quoted.id, quoted);
+			resolver.register(note.id, note);
+
+			const created = await noteService.createNote(note.id, undefined, resolver, true);
+			assert.ok(created);
+			assert.ok(created.renoteId);
+
+			// The quoted note is fetched through the given resolver,
+			// so that the recursion limit applies to the whole quote chain
+			assert.ok(resolver.remoteGetTrials().includes(quoted.id));
+
+			const quotedNote = await noteService.fetchNote(quoted.id);
+			assert.strictEqual(created.renoteId, quotedNote?.id);
 		});
 	});
 

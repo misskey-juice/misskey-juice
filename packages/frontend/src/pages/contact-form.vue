@@ -82,27 +82,18 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<template #label><i class="ti ti-mail"></i> {{ i18n.ts._contactForm._userForm.email }} *</template>
 					<MkInput
 						v-model="email"
-						:debounce="true"
 						type="email"
 						:required="replyMethod === 'email'"
 						:placeholder="i18n.ts._contactForm._userForm.emailPlaceholder"
 						:max="320"
 						@update:modelValue="onChangeEmail"
 					>
-						<template v-if="emailState === 'wait'" #suffix><i class="ti ti-loader" style="animation: spin 1s linear infinite;"></i></template>
-						<template v-else-if="emailState === 'ok'" #suffix><i class="ti ti-check" style="color: var(--MI_THEME-success);"></i></template>
-						<template v-else-if="emailState && emailState.startsWith('unavailable')" #suffix><i class="ti ti-exclamation-triangle" style="color: var(--MI_THEME-error);"></i></template>
-						<template v-else-if="emailState === 'error'" #suffix><i class="ti ti-alert-circle" style="color: var(--MI_THEME-error);"></i></template>
+						<template v-if="emailState != null" #suffix><i class="ti ti-exclamation-triangle" style="color: var(--MI_THEME-error);"></i></template>
 					</MkInput>
-					<div v-if="emailState && emailState !== 'wait' && emailState !== 'ok'" :class="$style.fieldError">
+					<div v-if="emailState != null" :class="$style.fieldError">
 						<i class="ti ti-exclamation-triangle" style="margin-right: 4px;"></i>
 						<span v-if="emailState === 'unavailable:format'">{{ i18n.ts._emailUnavailable.format }}</span>
-						<span v-else-if="emailState === 'unavailable:disposable'">{{ i18n.ts._emailUnavailable.disposable }}</span>
-						<span v-else-if="emailState === 'unavailable:banned'">{{ i18n.ts._emailUnavailable.banned }}</span>
-						<span v-else-if="emailState === 'unavailable:mx'">{{ i18n.ts._emailUnavailable.mx }}</span>
-						<span v-else-if="emailState === 'unavailable:smtp'">{{ i18n.ts._emailUnavailable.smtp }}</span>
-						<span v-else-if="emailState === 'unavailable'">{{ i18n.ts.unavailable }}</span>
-						<span v-else-if="emailState === 'error'">{{ i18n.ts.error }}</span>
+						<span v-else>{{ i18n.ts.unavailable }}</span>
 					</div>
 				</FormSection>
 
@@ -273,8 +264,9 @@ const replyMethod = ref<'email' | 'misskey'>('email');
 const email = ref('');
 const misskeyUsername = ref('');
 
-const emailState = ref<null | 'wait' | 'ok' | 'unavailable:format' | 'unavailable:disposable' | 'unavailable:banned' | 'unavailable:mx' | 'unavailable:smtp' | 'unavailable' | 'error'>(null);
-let emailAbortController: AbortController | null = null;
+// JUICE: 入力中に確かめるのは形式だけ。使い捨てアドレスの判定などはサーバーが送信時に行い、断られたら 'unavailable' にする
+// (入力中に確かめるAPI(email-address/available)は本家が無くした)
+const emailState = ref<null | 'unavailable:format' | 'unavailable'>(null);
 
 const misskeyUsernameError = ref<string | null>(null);
 
@@ -394,33 +386,7 @@ function onChangeEmail(): void {
 	}
 
 	const basicEmailFormat = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-	if (!basicEmailFormat.test(email.value)) {
-		emailState.value = 'unavailable:format';
-		return;
-	}
-
-	if (emailAbortController != null) {
-		emailAbortController.abort();
-	}
-	emailState.value = 'wait';
-	emailAbortController = new AbortController();
-
-	misskeyApi('email-address/available', {
-		emailAddress: email.value,
-	}, undefined, emailAbortController.signal).then(result => {
-		// JUICE: +タグ・Gmailのドットの禁止はアカウント向けの設定なので、お問い合わせでは使えるものとして扱う
-		emailState.value = result.available || result.reason === 'plusTag' || result.reason === 'gmailDot' ? 'ok' :
-			result.reason === 'format' ? 'unavailable:format' :
-			result.reason === 'disposable' ? 'unavailable:disposable' :
-			result.reason === 'banned' ? 'unavailable:banned' :
-			result.reason === 'mx' ? 'unavailable:mx' :
-			result.reason === 'smtp' ? 'unavailable:smtp' :
-			'unavailable';
-	}).catch((err) => {
-		if (err.name !== 'AbortError') {
-			emailState.value = 'error';
-		}
-	});
+	emailState.value = basicEmailFormat.test(email.value) ? null : 'unavailable:format';
 }
 
 const canSubmit = computed(() => {
@@ -428,7 +394,7 @@ const canSubmit = computed(() => {
 	if (!content.value.trim() || content.value.length < 20 || content.value.length > contactFormContentMaxLength.value) return false;
 	if (replyMethod.value === 'email') {
 		if (!email.value.trim()) return false;
-		if (emailState.value && emailState.value !== 'ok' && emailState.value !== 'wait') return false;
+		if (emailState.value != null) return false;
 	}
 	if (replyMethod.value === 'misskey') {
 		if (!misskeyUsername.value.trim()) return false;
@@ -447,6 +413,9 @@ async function submit() {
 
 	submitting.value = true;
 
+	// JUICE: 送るメールアドレスを控えておく(サーバーに断られたとき、入力欄がまだそのアドレスかを確かめるため)
+	const sentEmail = replyMethod.value === 'email' ? email.value.trim() : null;
+
 	try {
 		// JUICE: デバイス情報を含める場合、本文の末尾に付記する(サーバー側にデバイス情報専用の
 		// 項目は無いため)。文字数上限を超える場合は付記せず、本文の内容を優先する
@@ -462,7 +431,7 @@ async function submit() {
 			category: category.value,
 			replyMethod: replyMethod.value,
 			name: name.value.trim() || undefined,
-			email: replyMethod.value === 'email' ? email.value.trim() : undefined,
+			email: sentEmail ?? undefined,
 			misskeyUsername: replyMethod.value === 'misskey' ? misskeyUsername.value.trim().replace(/^@/, '') : undefined,
 			'hcaptcha-response': instance.enableHcaptcha ? captchaToken.value : undefined,
 			'g-recaptcha-response': instance.enableRecaptcha ? captchaToken.value : undefined,
@@ -489,6 +458,16 @@ async function submit() {
 		// JUICE: captchaのトークンは使い捨てのため、送信失敗時(captcha自体とは無関係な理由でも)は必ずリセットして再送信可能にする
 		resetCaptcha();
 
+		// JUICE: 返信先のメールアドレスをサーバーが受け付けなかったとき(使い捨てアドレス等。contact-form/submit の emailUnavailable)は、
+		// 入力欄にも表示する。アドレスを直すまで送信できないようにして、送信回数の制限を同じアドレスで使い切らないようにする。
+		// 応答を待つ間に入力が変わっていたら、いまの入力は断られたアドレスではないので表示しない
+		if (
+			(err as { id?: string } | null)?.id === '5fa4c53b-388b-40cb-9432-45182d7c601f' &&
+			replyMethod.value === 'email' && sentEmail != null && email.value.trim() === sentEmail
+		) {
+			emailState.value = 'unavailable';
+		}
+
 		os.alert({
 			type: 'error',
 			text: i18n.ts.somethingHappened,
@@ -510,6 +489,9 @@ function reset() {
 	replyMethod.value = 'email';
 	email.value = '';
 	misskeyUsername.value = '';
+	// JUICE: 入力欄を空にしても、前の入力に対するエラー表示は自動では消えない(入力欄は送信完了の表示の間は無い)ので、一緒に消す
+	emailState.value = null;
+	misskeyUsernameError.value = null;
 	resetCaptcha();
 	isSubmitted.value = false;
 	submitting.value = false;

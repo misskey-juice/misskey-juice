@@ -62,6 +62,8 @@ export const store = markRaw(new Pizzax('base', {
 				localOnly: false,
 				// JUICE: 「小説」フラグが付いた投稿だけに絞り込む
 				onlyNovel: false,
+				// JUICE: ホーム・ソーシャルタイムラインに、ホーム・鍵・DMの投稿を出さない
+				onlyPublic: false,
 			},
 		},
 	},

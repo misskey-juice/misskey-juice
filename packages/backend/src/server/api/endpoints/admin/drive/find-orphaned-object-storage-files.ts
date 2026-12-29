@@ -158,10 +158,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 			if (!ps.dryRun) {
 				for (const key of orphanedKeys) {
 					try {
-						await this.s3Service.delete(this.serverSettings, {
-							Bucket: this.serverSettings.objectStorageBucket ?? undefined,
-							Key: key,
-						});
+						await this.s3Service.delete(this.serverSettings, key);
 						deletedKeys.push(key);
 					} catch {
 						// 1件の失敗でループ全体を止めず、失敗したキーを記録して次へ進む

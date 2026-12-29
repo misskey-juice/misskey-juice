@@ -15,7 +15,7 @@ import { IPoll } from '@/models/Poll.js';
 import { MiDriveFile } from '@/models/DriveFile.js';
 import { IdService } from '@/core/IdService.js';
 import { DI } from '@/di-symbols.js';
-import type { MiUser, UserProfilesRepository, UsersRepository } from '@/models/_.js';
+import type { ChannelsRepository, MiChannel, MiUser, UserProfilesRepository, UsersRepository } from '@/models/_.js';
 
 describe('NoteCreateService', () => {
 	let app: TestingModule;
@@ -263,6 +263,93 @@ describe('NoteCreateService', () => {
 			const remoteNote = await noteCreateService.create(remoteBob, { text: 'hello from remote' });
 			const note = await noteCreateService.create(alice, { text: '**bold**', reply: remoteNote });
 			expect(note.localOnly).toBe(false);
+		});
+	});
+
+	// JUICE: 連合用のハッシュタグを設定したチャンネル
+	describe('channel federation tag', () => {
+		let usersRepository: UsersRepository;
+		let userProfilesRepository: UserProfilesRepository;
+		let channelsRepository: ChannelsRepository;
+		let idService: IdService;
+		let alice: MiUser;
+		let remoteBob: MiUser;
+		let channel: MiChannel;
+
+		async function createUser(data: Partial<MiUser> = {}) {
+			const user = await usersRepository
+				.insert({
+					id: idService.gen(),
+					username: 'username',
+					usernameLower: 'username',
+					...data,
+				})
+				.then(x => usersRepository.findOneByOrFail(x.identifiers[0]));
+
+			await userProfilesRepository.insert({
+				userId: user.id,
+			});
+
+			return user;
+		}
+
+		beforeAll(() => {
+			usersRepository = app.get<UsersRepository>(DI.usersRepository);
+			userProfilesRepository = app.get<UserProfilesRepository>(DI.userProfilesRepository);
+			channelsRepository = app.get<ChannelsRepository>(DI.channelsRepository);
+			idService = app.get<IdService>(IdService);
+		});
+
+		beforeEach(async () => {
+			alice = await createUser({ username: 'alice' });
+			remoteBob = await createUser({ username: 'bob', host: 'remote.example' });
+			channel = await channelsRepository.insertOne({
+				id: idService.gen(),
+				userId: alice.id,
+				name: 'channel',
+				federationTag: 'test',
+			} as MiChannel);
+		});
+
+		afterEach(async () => {
+			await setTimeout(500);
+			await channelsRepository.deleteAll();
+			await userProfilesRepository.deleteAll();
+			await usersRepository.deleteAll();
+		});
+
+		test('ほかのサーバーからの返信は、チャンネルに入れない', async () => {
+			const note = await noteCreateService.create(alice, { text: 'hello', channel });
+			expect(note.channelId).toBe(channel.id);
+			expect(note.localOnly).toBe(false);
+			expect(note.text).toBe('hello\n\n#juice_channel_test');
+
+			const remoteReply = await noteCreateService.create(remoteBob, { text: 'reply from remote', reply: note });
+			expect(remoteReply.channelId).toBeNull();
+			expect(remoteReply.text).toBe('reply from remote');
+
+			const localReply = await noteCreateService.create(alice, { text: 'reply', reply: note });
+			expect(localReply.channelId).toBe(channel.id);
+		});
+
+		test('装飾的なMFMで自動で連合なしになった投稿には、タグを付けない', async () => {
+			await userProfilesRepository.update(alice.id, { autoLocalOnlyForMarkdownMfm: true });
+			const note = await noteCreateService.create(alice, { text: '**bold**', channel });
+			expect(note.localOnly).toBe(true);
+			expect(note.text).toBe('**bold**');
+		});
+
+		test('本文にハッシュタグが多くても(32個まで)、連合用のタグは落とさない', async () => {
+			const text = Array.from({ length: 40 }, (_, i) => `#tag${i}`).join(' ');
+			const note = await noteCreateService.create(alice, { text, channel });
+			expect(note.tags.length).toBe(32);
+			expect(note.tags).toContain('juice_channel_test');
+		});
+
+		test('長すぎる本文は、タグが残るよう元の本文のほうを削る', async () => {
+			const note = await noteCreateService.create(alice, { text: 'a'.repeat(100000), channel });
+			expect(note.text!.endsWith('\n\n#juice_channel_test')).toBe(true);
+			expect(note.tags).toContain('juice_channel_test');
 		});
 	});
 });

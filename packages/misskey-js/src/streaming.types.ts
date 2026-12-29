@@ -89,6 +89,7 @@ export type Channels = {
 			withFiles?: boolean;
 			localOnly?: boolean;
 			onlyNovel?: boolean;
+			onlyPublic?: boolean;
 		};
 		events: {
 			note: (payload: Note) => void;
@@ -113,6 +114,7 @@ export type Channels = {
 			withReplies?: boolean;
 			withFiles?: boolean;
 			onlyNovel?: boolean;
+			onlyPublic?: boolean;
 		};
 		events: {
 			note: (payload: Note) => void;

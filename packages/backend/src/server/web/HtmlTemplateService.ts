@@ -13,11 +13,13 @@ import { htmlSafeJsonStringify } from '@/misc/json-stringify-html-safe.js';
 import { stripHtmlTags } from '@/misc/strip-html-tags.js';
 import { MetaEntityService } from '@/core/entities/MetaEntityService.js';
 import { JuiceSettingsService } from '@/core/JuiceSettingsService.js';
-import { resolveCustomSplashTextSettings } from '@/models/JuiceSettings.js';
-import type { FastifyReply } from 'fastify';
-import type { Manifest } from 'vite';
+import { resolveCustomHeadTagsSettings, resolveCustomSplashTextSettings } from '@/models/JuiceSettings.js';
+import { parseCustomHeadTags } from '@/server/web/custom-head-tags.js';
+import type { CustomHeadTag } from '@/server/web/custom-head-tags.js';
 import type { Config } from '@/config.js';
 import type { MiMeta } from '@/models/Meta.js';
+import type { FastifyReply } from 'fastify';
+import type { Manifest, ManifestChunk } from 'vite';
 import type { CommonData, ViteFiles } from './views/_.js';
 
 @Injectable()
@@ -31,6 +33,9 @@ export class HtmlTemplateService {
 	public frontendEmbedViteFiles: ViteFiles | null = null;
 	public frontendEmbedBootloaderJs: string | null = null;
 	public frontendEmbedBootloaderCss: string | null = null;
+	// JUICE: 管理者が<head>に足すタグの、元の文字列と読み取った結果
+	private customHeadTagsSource = '';
+	private customHeadTags: CustomHeadTag[] = [];
 
 	constructor(
 		@Inject(DI.config)
@@ -50,46 +55,30 @@ export class HtmlTemplateService {
 	// See https://ja.vite.dev/guide/backend-integration
 	@bindThis
 	private collectViteAssetFiles(manifest: Manifest): ViteFiles {
-		const entryFile = Object.values(manifest).find((chunk) => chunk.isEntry);
+		const entryFile = Object.values(manifest).find(chunk => chunk.isEntry && chunk.name === 'entry');
 		if (!entryFile) return {
 			entryJs: null,
 			css: [],
 			modulePreloads: [],
 		};
 
-		const seenChunkIds = new Set<string>();
-		const cssFiles = new Set<string>();
+		const cssFiles = new Set(entryFile.css);
 		const modulePreloads = new Set<string>();
 
-		if (entryFile.css) {
-			entryFile.css.forEach((css) => cssFiles.add(css));
-		}
+		function collectImports(chunk: ManifestChunk) {
+			for (const importId of chunk.imports ?? []) {
+				const imported = manifest[importId];
+				if (!imported || imported === entryFile || modulePreloads.has(imported.file)) continue;
+				// Vite の manifest 生成後に LocaleInliner が翻訳を埋め込むため、辞書全体は先読みしない
+				if (imported.name === 'i18n') continue;
 
-		if (entryFile.imports != null && Array.isArray(entryFile.imports)) {
-			function collectImports(imports: string[], recursive = false) {
-				for (const importId of imports) {
-					if (seenChunkIds.has(importId)) continue;
-					seenChunkIds.add(importId);
-
-					const importedChunk = manifest[importId];
-					if (!importedChunk) return;
-
-					if (importedChunk.css) {
-						importedChunk.css.forEach((css) => cssFiles.add(css));
-					}
-
-					if (importedChunk.imports != null && Array.isArray(importedChunk.imports)) {
-						collectImports(importedChunk.imports, true);
-					}
-
-					if (!recursive) {
-						modulePreloads.add(importedChunk.file);
-					}
-				}
+				modulePreloads.add(imported.file);
+				for (const css of imported.css ?? []) cssFiles.add(css);
+				collectImports(imported);
 			}
-
-			collectImports(entryFile.imports);
 		}
+
+		collectImports(entryFile);
 
 		return {
 			entryJs: entryFile.file,
@@ -158,10 +147,18 @@ export class HtmlTemplateService {
 		}));
 
 		// JUICE: 起動時スプラッシュ画面のカスタム文言
-		const { customSplashText } = resolveCustomSplashTextSettings(await this.juiceSettingsService.fetch());
+		const juiceSettings = await this.juiceSettingsService.fetch();
+		const { customSplashText } = resolveCustomSplashTextSettings(juiceSettings);
+		// JUICE: 管理者が<head>に足すタグ(設定が変わったときだけ読み直す)
+		const { customHeadTags } = resolveCustomHeadTagsSettings(juiceSettings);
+		if (customHeadTags !== this.customHeadTagsSource) {
+			this.customHeadTagsSource = customHeadTags;
+			this.customHeadTags = parseCustomHeadTags(customHeadTags);
+		}
 
 		return {
 			customSplashText,
+			customHeadTags: this.customHeadTags,
 			version: this.config.version,
 			config: this.config,
 			langs: [...languages],

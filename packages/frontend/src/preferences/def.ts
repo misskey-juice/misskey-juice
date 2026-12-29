@@ -204,9 +204,32 @@ export const PREF_DEF = definePreferences({
 		default: null as string | null,
 	},
 
+	// JUICE: クリッカー(🍪👈)のクッキーの代わりに出す画像のURL(ドライブの画像。nullなら元のクッキー)
+	clickerCookieImageUrl: {
+		accountDependent: true,
+		default: null as string | null,
+	},
+
 	// JUICE: ネコのアカウントの投稿の文字を置き換えない(nyaizeしない。ネコミミは出す。misskey-tempuraを参考)
 	disableNoteNyaize: {
 		default: false,
+	},
+
+	// JUICE: 画面の上をマスコット(にゃんぷっぷー)が動き回る(shimejiのように、投稿の上を歩いたり、画面の端を登ったりする)
+	juiceMascotEnabled: {
+		default: false,
+	},
+	// JUICE: マスコットの色。randomなら1匹ずつ選ぶ
+	juiceMascotVariant: {
+		default: 'normal' as 'normal' | 'black' | 'ghost' | 'random',
+	},
+	// JUICE: マスコットの数(1〜5)
+	juiceMascotCount: {
+		default: 1,
+	},
+	// JUICE: マスコットの大きさ(px)
+	juiceMascotSize: {
+		default: 64,
 	},
 
 	// JUICE: 投稿フォームで小説のtxtを添付したとき、初めからほかの人にダウンロードさせないようにする
@@ -286,6 +309,10 @@ export const PREF_DEF = definePreferences({
 		default: null as number | null,
 	},
 	drawRoomOpacity: {
+		default: 100,
+	},
+	// JUICE: 消しゴムの濃さ(消す強さ)は、ペンとは別に覚える(薄いペンで描いたあと、そのまま消しゴムにしても一度で消せるように)
+	drawRoomEraserOpacity: {
 		default: 100,
 	},
 	// 図形ツールの線の太さ(割合)と濃さ(ペンとは別に覚える)
@@ -508,6 +535,10 @@ export const PREF_DEF = definePreferences({
 		default: false,
 	},
 	showFixedPostFormInChannel: {
+		default: false,
+	},
+	// JUICE: タイムライン上部にWebの検索窓(MFMの「○○ 検索」と同じもの)を出す
+	showFixedWebSearch: {
 		default: false,
 	},
 	enableInfiniteScroll: {

@@ -32,7 +32,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<span :class="$style.headerRightButtonText">{{ targetChannel.name }}</span>
 				</button>
 			</template>
-			<button v-if="visibility !== 'specified'" v-tooltip="i18n.ts._visibility.disableFederation" class="_button" :class="[$style.headerRightItem, { [$style.danger]: localOnly }]" :disabled="targetChannel != null" @click="toggleLocalOnly">
+			<button v-if="visibility !== 'specified'" v-tooltip="i18n.ts._visibility.disableFederation" class="_button" :class="[$style.headerRightItem, { [$style.danger]: localOnly }]" :disabled="targetChannel != null && !channelCanFederate" @click="toggleLocalOnly">
 				<span v-if="!localOnly"><i class="ti ti-rocket"></i></span>
 				<span v-else><i class="ti ti-rocket-off"></i></span>
 			</button>
@@ -273,6 +273,8 @@ const justEndedComposition = ref(false);
 const renoteTargetNote: ShallowRef<PostFormProps['renote'] | null> = shallowRef(props.renote);
 const replyTargetNote: ShallowRef<PostFormProps['reply'] | null> = shallowRef(props.reply);
 const targetChannel = shallowRef(props.channel);
+// JUICE: 連合用のハッシュタグを設定したチャンネルなら、チャンネルの投稿も連合できる(公開で投稿できない人は除く。サーバー側も同じ)
+const channelCanFederate = computed(() => targetChannel.value?.federationTag != null && !$i.isSilenced);
 
 const serverDraftId = ref<string | null>(null);
 const postFormActions = getPluginHandlers('post_form_action');
@@ -440,7 +442,8 @@ if ($i.isSilenced && visibility.value === 'public') {
 
 if (targetChannel.value) {
 	visibility.value = 'public';
-	localOnly.value = true; // TODO: チャンネルが連合するようになった折には消す
+	// JUICE: 連合するチャンネルでは、連合なしにするかはいつもの投稿と同じ設定から始める(投稿ごとに切り替えられる)
+	if (!channelCanFederate.value) localOnly.value = true;
 }
 
 // 公開以外へのリプライ時は元の公開範囲を引き継ぐ
@@ -594,7 +597,8 @@ function updateFileName(file: Misskey.entities.DriveFile, name: Misskey.entities
 function setVisibility() {
 	if (targetChannel.value) {
 		visibility.value = 'public';
-		localOnly.value = true; // TODO: チャンネルが連合するようになった折には消す
+		// JUICE: 連合するチャンネルでは、連合なしにしたかどうかはそのままにする
+		if (!channelCanFederate.value) localOnly.value = true;
 		return;
 	}
 
@@ -617,7 +621,12 @@ function setVisibility() {
 async function toggleLocalOnly() {
 	if (targetChannel.value) {
 		visibility.value = 'public';
-		localOnly.value = true; // TODO: チャンネルが連合するようになった折には消す
+		// JUICE: 連合用のハッシュタグを設定したチャンネルでは、連合なしを切り替えられる
+		if (channelCanFederate.value) {
+			localOnly.value = !localOnly.value;
+		} else {
+			localOnly.value = true;
+		}
 		return;
 	}
 

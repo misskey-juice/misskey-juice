@@ -56,6 +56,8 @@ export const paramDef = {
 		localOnly: { type: 'boolean', default: false },
 		// JUICE: 「小説」フラグが付いた投稿だけに絞り込む
 		onlyNovel: { type: 'boolean', default: false },
+		// JUICE: ホーム・フォロワー限定(鍵)・ダイレクト(DM)の投稿を出さない(公開の投稿だけにする)
+		onlyPublic: { type: 'boolean', default: false },
 	},
 	required: [],
 } as const;
@@ -97,6 +99,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 					withRenotes: ps.withRenotes,
 					localOnly: ps.localOnly,
 					onlyNovel: ps.onlyNovel,
+					onlyPublic: ps.onlyPublic,
 				}, me);
 
 				process.nextTick(() => {
@@ -141,6 +144,9 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 					// JUICE: 「小説」フラグが付いた投稿だけに絞り込む
 					if (ps.onlyNovel && !isNovelOrNovelRenote(note)) return false;
 
+					// JUICE: 公開の投稿だけにする
+					if (ps.onlyPublic && note.visibility !== 'public') return false;
+
 					return true;
 				},
 				dbFallback: async (untilId, sinceId, limit) => await this.getFromDb({
@@ -154,6 +160,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 					withRenotes: ps.withRenotes,
 					localOnly: ps.localOnly,
 					onlyNovel: ps.onlyNovel,
+					onlyPublic: ps.onlyPublic,
 				}, me),
 			});
 
@@ -165,7 +172,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 		});
 	}
 
-	private async getFromDb(ps: { untilId: string | null; sinceId: string | null; limit: number; includeMyRenotes: boolean; includeRenotedMyNotes: boolean; includeLocalRenotes: boolean; withFiles: boolean; withRenotes: boolean; localOnly: boolean; onlyNovel: boolean; }, me: MiLocalUser) {
+	private async getFromDb(ps: { untilId: string | null; sinceId: string | null; limit: number; includeMyRenotes: boolean; includeRenotedMyNotes: boolean; includeLocalRenotes: boolean; withFiles: boolean; withRenotes: boolean; localOnly: boolean; onlyNovel: boolean; onlyPublic: boolean; }, me: MiLocalUser) {
 		const followees = await this.userFollowingService.getFollowees(me.id);
 
 		const mutingChannelIds = await this.channelMutingService
@@ -303,6 +310,11 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 		// JUICE: 「小説」フラグが付いた投稿だけに絞り込む
 		if (ps.onlyNovel) {
 			andWhereOnlyNovel(query);
+		}
+
+		// JUICE: 公開の投稿だけにする
+		if (ps.onlyPublic) {
+			query.andWhere('note.visibility = \'public\'');
 		}
 
 		if (ps.withRenotes === false) {

@@ -24,12 +24,13 @@ import { UtilityService } from '@/core/UtilityService.js';
 import { NoteEntityService } from '@/core/entities/NoteEntityService.js';
 import { UserEntityService } from '@/core/entities/UserEntityService.js';
 import { QueueService } from '@/core/QueueService.js';
-import type { UsersRepository, NotesRepository, FollowingsRepository, AbuseUserReportsRepository, FollowRequestsRepository, MiMeta } from '@/models/_.js';
+import type { UsersRepository, NotesRepository, FollowingsRepository, AbuseUserReportsRepository, FollowRequestsRepository, MiMeta, ChannelsRepository } from '@/models/_.js';
 import { bindThis } from '@/decorators.js';
 import type { MiRemoteUser } from '@/models/User.js';
 import { GlobalEventService } from '@/core/GlobalEventService.js';
 import { AbuseReportService } from '@/core/AbuseReportService.js';
 import { IdentifiableError } from '@/misc/identifiable-error.js';
+import { isQuote, isRenote } from '@/misc/is-renote.js';
 import { getApHrefNullable, getApId, getApIds, getApType, isAccept, isActor, isAdd, isAnnounce, isBlock, isCollection, isCollectionOrOrderedCollection, isCreate, isDelete, isFlag, isFollow, isLike, isMove, isPost, isReject, isRemove, isTombstone, isUndo, isUpdate, validActor, validPost } from './type.js';
 import { ApNoteService } from './models/ApNoteService.js';
 import { ApLoggerService } from './ApLoggerService.js';
@@ -65,6 +66,9 @@ export class ApInboxService {
 
 		@Inject(DI.followRequestsRepository)
 		private followRequestsRepository: FollowRequestsRepository,
+
+		@Inject(DI.channelsRepository)
+		private channelsRepository: ChannelsRepository,
 
 		private userEntityService: UserEntityService,
 		private noteEntityService: NoteEntityService,
@@ -195,6 +199,11 @@ export class ApInboxService {
 
 		if (followee.host != null) {
 			return 'skip: フォローしようとしているユーザーはローカルユーザーではありません';
+		}
+
+		// JUICE: 承認式新規登録で、まだ承認されていないアカウントはいないものとして扱う
+		if (!followee.approved) {
+			return 'skip: followee not found';
 		}
 
 		// don't queue because the sender may attempt again when timeout
@@ -381,8 +390,18 @@ export class ApInboxService {
 				return 'skip: invalid actor for this activity';
 			}
 
+			if (isRenote(renote) && !isQuote(renote)) {
+				return 'skip: cannot renote pure renote';
+			}
+
 			if (!await this.noteEntityService.isVisibleForMe(renote, actor.id)) {
 				return 'skip: invalid actor for this activity';
+			}
+
+			// JUICE: 連合したチャンネルの投稿のうち、チャンネル外へのリノートを許していないチャンネルのものは、
+			// ほかのサーバーでのブーストをこのサーバーのリノートとして取り込まない(ブーストそのものは止められない)
+			if (renote.channelId != null && await this.channelsRepository.exists({ where: { id: renote.channelId, allowRenoteToExternal: false } })) {
+				return 'skip: renote to external is not allowed in the channel';
 			}
 
 			this.logger.info(`Creating the (Re)Note: ${uri}`);

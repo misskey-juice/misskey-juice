@@ -124,6 +124,7 @@ const juicePublicSettings = ref<Misskey.entities.JuicePublicSettingsResponse>({
 	followApprovalDefaultLocalSeconds: 0,
 	followApprovalDefaultRemoteSeconds: 0,
 	importApprovalRequiredTypes: [],
+	channelFederationTagPrefix: 'juice_channel_',
 });
 misskeyApi('juice/public-settings').then(res => {
 	juicePublicSettings.value = res;

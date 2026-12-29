@@ -45,6 +45,9 @@ import { ApDeliverManagerService } from '@/core/activitypub/ApDeliverManagerServ
 import { RemoteUserResolveService } from '@/core/RemoteUserResolveService.js';
 import { bindThis } from '@/decorators.js';
 import { DB_MAX_NOTE_TEXT_LENGTH } from '@/const.js';
+import { channelFederationHashtag } from '@/misc/juice-channel-federation-tag.js';
+import { JuiceSettingsService } from '@/core/JuiceSettingsService.js';
+import { resolveChannelFederationSettings } from '@/models/JuiceSettings.js';
 import { RoleService } from '@/core/RoleService.js';
 import { SearchService } from '@/core/SearchService.js';
 import { FeaturedService } from '@/core/FeaturedService.js';
@@ -153,11 +156,11 @@ class NotificationManager {
 				this.notificationService.createNotification(x.target, 'renote', {
 					noteId: this.note.id,
 					targetNoteId: this.note.renoteId!,
-				}, this.notifier.id);
+				}, this.notifier.id, this.note);
 			} else {
 				this.notificationService.createNotification(x.target, x.reason, {
 					noteId: this.note.id,
-				}, this.notifier.id);
+				}, this.notifier.id, this.note);
 			}
 		}
 	}
@@ -278,6 +281,7 @@ export class NoteCreateService implements OnApplicationShutdown {
 		private activeUsersChart: ActiveUsersChart,
 		private instanceChart: InstanceChart,
 		private utilityService: UtilityService,
+		private juiceSettingsService: JuiceSettingsService, // JUICE
 		private userBlockingService: UserBlockingService,
 		private cacheService: CacheService,
 		private juiceUserRankingService: JuiceUserRankingService,
@@ -466,6 +470,10 @@ export class NoteCreateService implements OnApplicationShutdown {
 		isBot: MiUser['isBot'];
 		isCat: MiUser['isCat'];
 	}, data: Option, silent = false): Promise<MiNote> {
+		// JUICE: リモートのユーザーの投稿はチャンネルに入れない(連合用のハッシュタグを付けて連合したチャンネルの投稿に、
+		// ほかのサーバーから返信が来ても、スレッドには出るがチャンネルのタイムラインには流れ込ませない)
+		if (user.host != null) data.channel = null;
+
 		// チャンネル外にリプライしたら対象のスコープに合わせる
 		// (クライアントサイドでやっても良い処理だと思うけどとりあえずサーバーサイドで)
 		if (data.reply && data.channel && data.reply.channelId !== data.channel.id) {
@@ -478,7 +486,8 @@ export class NoteCreateService implements OnApplicationShutdown {
 
 		// チャンネル内にリプライしたら対象のスコープに合わせる
 		// (クライアントサイドでやっても良い処理だと思うけどとりあえずサーバーサイドで)
-		if (data.reply && (data.channel == null) && data.reply.channelId) {
+		// JUICE: リモートのユーザーの返信はチャンネルに入れない(上を参照)
+		if (data.reply && (data.channel == null) && data.reply.channelId && user.host == null) {
 			data.channel = await this.channelsRepository.findOneBy({ id: data.reply.channelId });
 		}
 
@@ -487,7 +496,8 @@ export class NoteCreateService implements OnApplicationShutdown {
 		if (data.localOnly == null) data.localOnly = false;
 		if (data.channel != null) data.visibility = 'public';
 		if (data.channel != null) data.visibleUsers = [];
-		if (data.channel != null) data.localOnly = true;
+		// JUICE: 連合用のハッシュタグを設定したチャンネルでは、投稿した人が選んだ通りにする(連合なしを選べる)
+		if (data.channel != null && data.channel.federationTag == null) data.localOnly = true;
 
 		if (data.visibility === 'public' && data.channel == null) {
 			const sensitiveWords = this.meta.sensitiveWords;
@@ -496,6 +506,17 @@ export class NoteCreateService implements OnApplicationShutdown {
 				data.visibility = 'home';
 			} else if ((await this.roleService.getUserPolicies(user.id)).canPublicNote === false) {
 				data.visibility = 'home';
+			}
+		}
+
+		// JUICE: チャンネルの投稿は公開範囲を下げられないので、公開で投稿できない人(センシティブワードを含む・
+		// ロールで公開投稿ができない)の投稿は、連合させずにこのサーバーの中だけにする(チャンネルを抜け道にさせない)
+		if (data.channel != null && !data.localOnly) {
+			const sensitiveWords = this.meta.sensitiveWords;
+			if (this.utilityService.isKeyWordIncluded(data.cw ?? data.text ?? '', sensitiveWords)) {
+				data.localOnly = true;
+			} else if ((await this.roleService.getUserPolicies(user.id)).canPublicNote === false) {
+				data.localOnly = true;
 			}
 		}
 
@@ -543,7 +564,8 @@ export class NoteCreateService implements OnApplicationShutdown {
 			}
 
 			// ローカルのみをRenoteしたらローカルのみにする
-			if (data.renote.localOnly && data.channel == null) {
+			// JUICE: 連合するチャンネルの中でも同じ
+			if (data.renote.localOnly && (data.channel == null || data.channel.federationTag != null)) {
 				data.localOnly = true;
 			}
 		}
@@ -586,7 +608,8 @@ export class NoteCreateService implements OnApplicationShutdown {
 			}
 
 			// ローカルのみにリプライしたらローカルのみにする
-			if (data.reply.localOnly && data.channel == null) {
+			// JUICE: 連合するチャンネルの中でも同じ(連合する前の投稿への返信だけが、ほかのサーバーに届かないように)
+			if (data.reply.localOnly && (data.channel == null || data.channel.federationTag != null)) {
 				data.localOnly = true;
 			}
 		}
@@ -652,6 +675,23 @@ export class NoteCreateService implements OnApplicationShutdown {
 				if (matchesMarkdown || matchesFn) {
 					data.localOnly = true;
 				}
+			}
+		}
+
+		// JUICE: 連合用のハッシュタグを設定したチャンネルの投稿は、本文の最後にタグを書き足して連合する
+		// (ほかのサーバーではタグをたどってチャンネルの投稿を見られる。このサーバーのタグのページにも出る)
+		if (data.channel?.federationTag != null && !data.localOnly && user.host == null && !(this.isRenote(data) && !this.isQuote(data))) {
+			const { channelFederationTagPrefix } = resolveChannelFederationSettings(await this.juiceSettingsService.fetch());
+			const federationHashtag = channelFederationHashtag(channelFederationTagPrefix, data.channel.federationTag);
+			tags ??= [];
+			if (!tags.some(tag => normalizeTag(tag) === normalizeTag(federationHashtag))) {
+				const suffix = `#${federationHashtag}`;
+				const text = data.text ?? '';
+				// 長すぎるときは、タグが残るよう元の本文のほうを削る
+				const body = text.length + suffix.length + 2 > DB_MAX_NOTE_TEXT_LENGTH ? text.slice(0, DB_MAX_NOTE_TEXT_LENGTH - suffix.length - 2) : text;
+				data.text = body === '' ? suffix : `${body}\n\n${suffix}`;
+				// 32個までに絞るときに落ちないよう、先頭に入れる
+				tags = [federationHashtag, ...tags];
 			}
 		}
 
@@ -857,7 +897,6 @@ export class NoteCreateService implements OnApplicationShutdown {
 				if (note.visibility !== 'specified') {
 					const isPureRenote = this.isRenote(data) && !this.isQuote(data) ? true : false;
 					for (const following of followings) {
-						// TODO: ワードミュート考慮
 						let isRenoteMuted = false;
 						if (isPureRenote) {
 							const userIdsWhoMeMutingRenotes = await this.cacheService.renoteMutingsCache.fetch(following.followerId);
@@ -866,7 +905,7 @@ export class NoteCreateService implements OnApplicationShutdown {
 						if (!isRenoteMuted) {
 							this.notificationService.createNotification(following.followerId, 'note', {
 								noteId: note.id,
-							}, user.id);
+							}, user.id, note);
 						}
 					}
 				}

@@ -6,9 +6,8 @@
 process.env.NODE_ENV = 'test';
 
 import * as assert from 'assert';
-import { describe, beforeEach, afterEach, afterAll, test } from 'vitest';
+import { describe, beforeEach, afterEach, afterAll, test, vi } from 'vitest';
 import type { Mocked } from 'vitest';
-import * as lolex from '@sinonjs/fake-timers';
 import { DataSource } from 'typeorm';
 import * as Redis from 'ioredis';
 import TestChart from '@/core/chart/charts/test.js';
@@ -36,7 +35,6 @@ describe('Chart', () => {
 	let testGroupedChart: TestGroupedChart;
 	let testUniqueChart: TestUniqueChart;
 	let testIntersectionChart: TestIntersectionChart;
-	let clock: lolex.Clock;
 
 	beforeEach(async () => {
 		if (db) db.destroy();
@@ -75,16 +73,11 @@ describe('Chart', () => {
 		testUniqueChart = new TestUniqueChart(db, redisClient, logger);
 		testIntersectionChart = new TestIntersectionChart(db, redisClient, logger);
 
-		clock = lolex.install({
-			// https://github.com/sinonjs/sinon/issues/2620
-			toFake: Object.keys(lolex.timers).filter((key) => !['nextTick', 'queueMicrotask'].includes(key)) as lolex.FakeMethod[],
-			now: new Date(Date.UTC(2000, 0, 1, 0, 0, 0)),
-			shouldClearNativeTimers: true,
-		});
+		vi.useFakeTimers({ now: new Date(Date.UTC(2000, 0, 1, 0, 0, 0)) });
 	});
 
 	afterEach(() => {
-		clock.uninstall();
+		vi.useRealTimers();
 	});
 
 	afterAll(async () => {
@@ -216,7 +209,7 @@ describe('Chart', () => {
 		await testChart.increment();
 		await testChart.save();
 
-		clock.tick('01:00:00');
+		vi.advanceTimersByTime(1000 * 60 * 60);
 
 		await testChart.increment();
 		await testChart.save();
@@ -246,7 +239,7 @@ describe('Chart', () => {
 	test('Can updates at different times without save', async () => {
 		await testChart.increment();
 
-		clock.tick('01:00:00');
+		vi.advanceTimersByTime(1000 * 60 * 60);
 
 		await testChart.increment();
 		await testChart.save();
@@ -276,7 +269,7 @@ describe('Chart', () => {
 		await testChart.increment();
 		await testChart.save();
 
-		clock.tick('02:00:00');
+		vi.advanceTimersByTime(1000 * 60 * 60 * 2);
 
 		await testChart.increment();
 		await testChart.save();
@@ -306,7 +299,7 @@ describe('Chart', () => {
 		await testChart.increment();
 		await testChart.save();
 
-		clock.tick('05:00:00');
+		vi.advanceTimersByTime(1000 * 60 * 60 * 5);
 
 		const chartHours = await testChart.getChart('hour', 3, null);
 		const chartDays = await testChart.getChart('day', 3, null);
@@ -334,7 +327,7 @@ describe('Chart', () => {
 		await testChart.increment();
 		await testChart.save();
 
-		clock.tick('05:00:00');
+		vi.advanceTimersByTime(1000 * 60 * 60 * 5);
 
 		await testChart.increment();
 		await testChart.save();
@@ -363,7 +356,7 @@ describe('Chart', () => {
 		await testChart.increment();
 		await testChart.save();
 
-		clock.tick('01:00:00');
+		vi.advanceTimersByTime(1000 * 60 * 60);
 
 		await testChart.increment();
 		await testChart.save();
@@ -389,12 +382,12 @@ describe('Chart', () => {
 	});
 
 	test('Can specify offset (floor time)', async () => {
-		clock.tick('00:30:00');
+		vi.advanceTimersByTime(1000 * 60 * 30);
 
 		await testChart.increment();
 		await testChart.save();
 
-		clock.tick('01:30:00');
+		vi.advanceTimersByTime(1000 * 60 * 90);
 
 		await testChart.increment();
 		await testChart.save();
@@ -560,7 +553,7 @@ describe('Chart', () => {
 			await testChart.increment();
 			await testChart.save();
 
-			clock.tick('01:00:00');
+			vi.advanceTimersByTime(1000 * 60 * 60);
 
 			testChart.total = 100;
 

@@ -11,7 +11,7 @@ import { ApiError } from '@/server/api/error.js';
 import { ContactFormService } from '@/core/ContactFormService.js';
 import { UtilityService } from '@/core/UtilityService.js';
 import { CaptchaService } from '@/core/CaptchaService.js';
-import { EmailService } from '@/core/EmailService.js';
+import { EmailService } from '@/core/email/EmailService.js';
 import { DisposableEmailDomainService } from '@/core/DisposableEmailDomainService.js';
 import { JuiceSettingsService } from '@/core/JuiceSettingsService.js';
 import { resolveContactFormSettings } from '@/models/JuiceSettings.js';
@@ -43,6 +43,13 @@ export const meta = {
 			message: 'Invalid reply method or missing/invalid required field.',
 			code: 'INVALID_REPLY_METHOD',
 			id: '010e1246-cf6d-424a-ae39-e11fab022594',
+		},
+		// JUICE: 返信先のメールアドレスを受け付けられないとき(使い捨てアドレス等)。
+		// 入力画面がアドレスの欄に表示できるよう、ほかの入力の誤りと分ける
+		emailUnavailable: {
+			message: 'This email address cannot be used.',
+			code: 'EMAIL_UNAVAILABLE',
+			id: '5fa4c53b-388b-40cb-9432-45182d7c601f',
 		},
 		invalidContent: {
 			message: 'Subject or content is empty or too short after trimming whitespace.',
@@ -128,12 +135,11 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 					const validated = await this.emailService.validateEmailForAccount(ps.email.trim()).catch(() => null);
 					// JUICE: +タグ・Gmailのドットの禁止はアカウント向けの設定なので、お問い合わせではそれらのアドレスも受け付ける
 					if (validated != null && !validated.available && validated.reason !== 'used' && validated.reason !== 'plusTag' && validated.reason !== 'gmailDot') {
-						throw new ApiError(meta.errors.invalidReplyMethod);
+						throw new ApiError(meta.errors.emailUnavailable);
 					}
 				} else if (await this.disposableEmailDomainService.isDisposable(ps.email.trim()).catch(() => false)) {
 					// JUICE: 詳細なメール検証を使っていなくても、使い捨てメールアドレスの一覧(JUICE設定)には従う
-					// (入力画面は email-address/available で止めるので、ここでも同じにする)
-					throw new ApiError(meta.errors.invalidReplyMethod);
+					throw new ApiError(meta.errors.emailUnavailable);
 				}
 			} else {
 				if (!ps.misskeyUsername || ps.misskeyUsername.trim() === '') {

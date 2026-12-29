@@ -98,4 +98,11 @@ export class MiChannel {
 		default: true,
 	})
 	public allowRenoteToExternal: boolean;
+
+	// JUICE: 連合用のハッシュタグ(#juice_channel_の後ろ)。設定したら、このチャンネルの投稿にタグを付けて公開で連合する
+	@Column('varchar', {
+		length: 64, nullable: true,
+		comment: 'The hashtag (after "juice_channel_") added to federated notes of the channel. null means notes are not federated (JUICE).',
+	})
+	public federationTag: string | null;
 }
