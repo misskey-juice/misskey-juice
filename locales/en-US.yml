@@ -2869,6 +2869,7 @@ _visibility:
 _postForm:
   quitInspiteOfThereAreUnuploadedFilesConfirm: "There are files that have not been uploaded, do you want to discard them and close the form?"
   quitInspiteOfDeleteAndEditConfirm: "This note has already been deleted. Cancel editing and close the form? The content you've entered will be kept as a draft."
+  willPostOutsideChannel: "This note will be posted outside the channel"
   uploaderTip: "The file has not yet been uploaded. From the file menu, you can rename, crop images, watermark and compress or uncompress the file. Files are automatically uploaded when you publish a note."
   replyPlaceholder: "Reply to this note..."
   quotePlaceholder: "Quote this note..."

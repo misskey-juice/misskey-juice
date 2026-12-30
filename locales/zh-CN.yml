@@ -2869,6 +2869,7 @@ _visibility:
 _postForm:
   quitInspiteOfThereAreUnuploadedFilesConfirm: "还有一些文件尚未上传，要放弃上传并关闭窗口吗？"
   quitInspiteOfDeleteAndEditConfirm: "此帖子已被删除。要中止编辑并关闭窗口吗？已输入的内容将保存为草稿。"
+  willPostOutsideChannel: "此帖子将发布到频道之外"
   uploaderTip: "文件尚未上传。您可以在文件菜单中设置重命名、裁剪图片、添加水印以及是否压缩等功能。文件将在帖子发布时自动上传。"
   replyPlaceholder: "回复该帖…"
   quotePlaceholder: "引用该贴…"

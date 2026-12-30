@@ -19,7 +19,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</button>
 		</div>
 		<div :class="$style.headerRight">
-			<template v-if="!(targetChannel != null && fixed)">
+			<!-- JUICE: 下書きを戻して、投稿先がこの投稿フォームのチャンネルと違うものになっているときは、固定の投稿フォームでも投稿先を見せる -->
+			<template v-if="!(targetChannel != null && fixed && targetChannel.id === props.channel?.id)">
 				<button v-if="targetChannel == null" ref="visibilityButton" v-tooltip="i18n.ts.visibility" :class="['_button', $style.headerRightItem, $style.visibility]" @click="setVisibility">
 					<span v-if="visibility === 'public'"><i class="ti ti-world"></i></span>
 					<span v-if="visibility === 'home'"><i class="ti ti-home"></i></span>
@@ -63,6 +64,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 	<MkInfo v-if="!store.r.tips.value.postForm" :class="$style.showHowToUse" closable @close="closeTip('postForm')">
 		<button class="_textButton" @click="showTour">{{ i18n.ts._postForm.showHowToUse }}</button>
 	</MkInfo>
+	<!-- JUICE: チャンネルの投稿フォームに、チャンネルの外へ投稿する下書きを戻したとき -->
+	<MkInfo v-if="props.channel != null && targetChannel == null" :class="$style.outsideChannel">{{ i18n.ts._postForm.willPostOutsideChannel }}</MkInfo>
 	<MkInfo v-if="scheduledAt != null" :class="$style.scheduledAt">
 		<I18n :src="i18n.ts.scheduleToPostOnX" tag="span">
 			<template #x>
@@ -125,7 +128,7 @@ import insertTextAtCursor from 'insert-text-at-cursor';
 import { toASCII } from 'punycode.js';
 import { host, url, langs, lang as uiLang } from '@@/js/config.js';
 import MkUploaderItems from './MkUploaderItems.vue';
-import type { ShallowRef } from 'vue';
+import type { Ref, ShallowRef } from 'vue';
 import type { PostFormProps } from '@/types/post-form.js';
 import type { MenuItem } from '@/types/menu.js';
 import type { PollEditorModelValue } from '@/components/MkPollEditor.vue';
@@ -612,6 +615,7 @@ function setVisibility() {
 			visibility.value = v;
 			if (prefer.s.rememberNoteVisibility) {
 				store.set('visibility', visibility.value);
+				keepAfterServerDraft({ visibility: visibility.value }); // JUICE
 			}
 		},
 		closed: () => dispose(),
@@ -665,6 +669,7 @@ async function toggleLocalOnly() {
 	localOnly.value = !localOnly.value;
 	if (prefer.s.rememberNoteVisibility) {
 		store.set('localOnly', localOnly.value);
+		keepAfterServerDraft({ localOnly: localOnly.value }); // JUICE
 	}
 }
 
@@ -786,12 +791,17 @@ function showOtherSettings() {
 		danger: true,
 		action: async () => {
 			if (props.mock) return;
+			const before = stateBeforeServerDraft; // JUICE
 			const { canceled } = await os.confirm({
 				type: 'question',
 				text: i18n.ts.resetAreYouSure,
 			});
 			if (canceled) return;
+			// JUICE: 確認している間に下書きの投稿が終わって、書きかけだったものに戻っていたら、それは消さない
+			if (stateBeforeServerDraft !== before) return;
+			beforeReplacing(); // JUICE
 			clear({ resetHashtags: true });
+			leaveServerDraft(restoredServerDraft); // JUICE
 		},
 	}] satisfies MenuItem[];
 
@@ -817,6 +827,14 @@ function addVisibleUser() {
 
 function removeVisibleUser(id: string) {
 	visibleUsers.value = visibleUsers.value.filter(u => u.id !== id);
+}
+
+// JUICE: 投稿先のチャンネルを決める。チャンネルへの投稿は、いつも公開になるので、見せる公開範囲も、実際に投稿されるものに合わせる
+function setTargetChannel(channel: PostFormProps['channel']) {
+	targetChannel.value = channel;
+	if (channel == null) return;
+	visibility.value = 'public';
+	if (!channelCanFederate.value) localOnly.value = true;
 }
 
 function clear(options: { resetHashtags?: boolean } = {}) {
@@ -1000,6 +1018,8 @@ function saveDraft() {
 
 	const draftsData = JSON.parse(miLocalStorage.getItem('drafts') ?? '{}') as StoredDrafts;
 
+	rememberStoredDraft(draftsData); // JUICE
+
 	draftsData[draftKey.value] = {
 		updatedAt: new Date().toISOString(),
 		data: {
@@ -1026,6 +1046,8 @@ function saveDraft() {
 function deleteDraft() {
 	const draftsData = JSON.parse(miLocalStorage.getItem('drafts') ?? '{}') as StoredDrafts;
 
+	rememberStoredDraft(draftsData); // JUICE
+
 	delete draftsData[draftKey.value];
 
 	miLocalStorage.setItem('drafts', JSON.stringify(draftsData));
@@ -1039,7 +1061,9 @@ async function saveServerDraft(options: {
 		text: text.value,
 		cw: useCw.value ? cw.value || null : null,
 		visibility: visibility.value,
-		localOnly: localOnly.value,
+		// JUICE: 指名では「連合なし」を選べない(ボタンを出していない)ので、すぐ投稿するときと同じく、連合ありで保存する
+		// (前に選んだ「連合なし」が残っていると、予約投稿だけ、ほかのサーバーの宛先に届かなくなる)
+		localOnly: visibility.value === 'specified' ? false : localOnly.value,
 		isAIGenerated: isAIGenerated.value,
 		hideFromMediaTimeline: hideFromMediaTimeline.value,
 		isNovel: isNovel.value,
@@ -1088,6 +1112,11 @@ async function post(ev?: PointerEvent) {
 		}
 	}
 
+	// JUICE: 途中でリセットしたり、別の下書きを戻したりして、投稿フォームの中身が入れ替わることがある
+	const postedDraft = restoredServerDraft;
+	const replacedCountAtStart = replacedCount;
+	const isReplaced = () => replacedCount !== replacedCountAtStart;
+
 	if (scheduledAt.value != null) {
 		if (uploader.items.value.some(x => x.uploaded == null)) {
 			await uploadFiles();
@@ -1096,10 +1125,12 @@ async function post(ev?: PointerEvent) {
 			if (uploader.items.value.some(x => x.uploaded == null)) {
 				return;
 			}
+			if (isReplaced()) return; // JUICE
 		}
 
 		await postAsScheduled();
 		clear();
+		leaveServerDraft(postedDraft, props.freezeAfterPosted); // JUICE
 		emit('posted');
 		return;
 	}
@@ -1140,6 +1171,8 @@ async function post(ev?: PointerEvent) {
 		if (uploader.items.value.some(x => x.uploaded == null)) {
 			return;
 		}
+		// JUICE: 入れ替わったあとのもの(書きかけだったものや、別の下書き)を投稿してしまわないように、中止する
+		if (isReplaced()) return;
 	}
 
 	let postData = {
@@ -1236,18 +1269,22 @@ async function post(ev?: PointerEvent) {
 		}
 	}
 
+	// JUICE: アップロードのあとにも待つことがある(ファイルをAI生成物にするときなど)ので、送る直前にも確かめる
+	if (isReplaced()) return;
+
 	posting.value = true;
+	sentCount = replacedCount; // JUICE
 	misskeyApi('notes/create', postData, token).then((res) => {
 		if (props.freezeAfterPosted) {
 			posted.value = true;
-		} else {
+		} else if (!isReplaced()) { // JUICE: 投稿している間に入れ替わったものは、まだ投稿していないので消さない
 			clear();
 		}
 
 		globalEvents.emit('notePosted', res.createdNote);
 
 		nextTick(() => {
-			deleteDraft();
+			if (!isReplaced()) deleteDraft(); // JUICE
 			emit('posted');
 			if (postData.text && postData.text !== '') {
 				const hashtags_ = mfm.parse(postData.text).map(x => x.type === 'hashtag' && x.props.hashtag).filter(x => x) as string[];
@@ -1255,7 +1292,7 @@ async function post(ev?: PointerEvent) {
 				miLocalStorage.setItem('hashtags', JSON.stringify(unique(hashtags_.concat(history))));
 			}
 			posting.value = false;
-			postAccount.value = null;
+			if (!isReplaced()) postAccount.value = null; // JUICE
 
 			incNotesCount();
 			if (notesCount === 1) {
@@ -1299,9 +1336,10 @@ async function post(ev?: PointerEvent) {
 				claimAchievement('postedAt0min0sec');
 			}
 
-			if (serverDraftId.value != null) {
-				misskeyApi('notes/drafts/delete', { draftId: serverDraftId.value });
+			if (postedDraft != null) { // JUICE
+				misskeyApi('notes/drafts/delete', { draftId: postedDraft.id });
 			}
+			if (props.freezeAfterPosted || !isReplaced()) leaveServerDraft(postedDraft, props.freezeAfterPosted); // JUICE
 		});
 	}).catch(err => {
 		posting.value = false;
@@ -1411,6 +1449,161 @@ function showActions(ev: PointerEvent) {
 
 const postAccount = ref<Misskey.entities.UserDetailed | null>(null);
 
+//#region JUICE: 下書きを戻すと、投稿先(チャンネル・返信先・引用元)や公開範囲も、書いていたものも、下書きのものに置き換わる。
+// 投稿しても閉じない投稿フォーム(タイムラインの上など)で、次に書いたものまで同じ投稿先・公開範囲で投稿されたり、
+// 書きかけだったものが消えたりしないように、戻す前のものを覚えておいて、投稿・予約・リセットをしたら元に戻す
+const replacedByServerDraft = {
+	channel: targetChannel,
+	reply: replyTargetNote,
+	renote: renoteTargetNote,
+	visibility,
+	localOnly,
+	visibleUsers,
+	text,
+	useCw,
+	cw,
+	files,
+	filesToUpload: uploader.items,
+	poll,
+	quoteId,
+	hashtags,
+	withHashtags,
+	isAIGenerated,
+	hideFromMediaTimeline,
+	isNovel,
+	reactionAcceptance,
+	lang,
+	scheduledAt,
+	account: postAccount,
+};
+type FormState = { [K in keyof typeof replacedByServerDraft]: (typeof replacedByServerDraft)[K]['value'] };
+type Written = Pick<StoredDrafts[string]['data'], 'text' | 'useCw' | 'cw' | 'files' | 'poll' | 'quoteId'>;
+
+let stateBeforeServerDraft: FormState | null = null;
+let restoredServerDraft: Misskey.entities.NoteDraft | null = null;
+/** 下書きを戻す前の、ブラウザに保存してある書きかけ(投稿先ごと)。なかったならundefined */
+const storedBeforeServerDraft = new Map<string, StoredDrafts[string] | undefined>();
+/** 下書きを戻している間に選び直した、「公開範囲を記憶する」で次のノートにも使う公開範囲 */
+let chosenMeanwhile: Partial<FormState> = {};
+
+/** 投稿フォームの中身を、まるごと入れ替えた(下書きを戻した・リセットした)回数。投稿の途中で入れ替わったことに気づくために使う */
+let replacedCount = 0;
+/** 最後にノートを送ったときの replacedCount */
+let sentCount = -1;
+
+function currentState(): FormState {
+	return Object.fromEntries(Object.entries(replacedByServerDraft).map(([key, target]) => [key, target.value])) as FormState;
+}
+
+function isBlank(written: Written): boolean {
+	return written.text === '' && !(written.useCw && written.cw) && written.files.length === 0 && written.poll == null && written.quoteId == null;
+}
+
+/** 内容が下書きと同じかどうか(投稿先や公開範囲などの指定は見ない) */
+function hasSameContent(written: Written, draft: Misskey.entities.NoteDraft): boolean {
+	return written.text.trim() === (draft.text ?? '').trim() &&
+		((written.useCw && written.cw) || null) === (draft.cw ?? null) &&
+		written.files.map(file => file.id).join() === (draft.files ?? []).map(file => file.id).join() &&
+		(written.poll?.choices ?? []).join('\n') === (draft.poll?.choices ?? []).join('\n') &&
+		(written.quoteId == null || written.quoteId === draft.renoteId);
+}
+
+/** 下書きを戻している間は、ブラウザに保存してある書きかけを書き換える前に、元のものを覚えておく */
+function rememberStoredDraft(draftsData: StoredDrafts) {
+	if (stateBeforeServerDraft == null || storedBeforeServerDraft.has(draftKey.value)) return;
+	storedBeforeServerDraft.set(draftKey.value, draftsData[draftKey.value]);
+}
+
+/** 投稿フォームの中身を、まるごと入れ替える前に呼ぶ */
+function beforeReplacing() {
+	// 今まさに送っているものは、もう書きかけではない。入れ替えたあとでは片付けられないので、投稿し終わったときと同じ片付けを先にしておく
+	if (posting.value && sentCount === replacedCount) {
+		clear();
+		deleteDraft();
+		postAccount.value = null;
+	}
+	replacedCount++;
+}
+
+/** 下書きを戻す前に、今のものを覚えて、それを返す。続けて別の下書きを戻したときも、元に戻すのは、最初の下書きを戻す前のもの */
+function enterServerDraft(draft: Misskey.entities.NoteDraft): FormState {
+	// 投稿するためのアップロードの途中なら、投稿ごとやめる(post を参照)
+	if (uploader.uploading.value) uploader.abortAll();
+	beforeReplacing();
+	restoredServerDraft = draft;
+
+	if (stateBeforeServerDraft != null) {
+		uploader.reset();
+		return stateBeforeServerDraft;
+	}
+
+	stateBeforeServerDraft = currentState();
+	rememberStoredDraft(JSON.parse(miLocalStorage.getItem('drafts') ?? '{}') as StoredDrafts);
+	// まだアップロードしていないファイルも書きかけのほうのものなので、下書きと一緒に投稿されないようにする
+	uploader.items.value = [];
+	return stateBeforeServerDraft;
+}
+
+/** 「公開範囲を記憶する」にしているときに、下書きを戻している間に選び直した公開範囲を、次に書くノートにも使う(leaveServerDraft を参照) */
+function keepAfterServerDraft(chosen: Partial<FormState>) {
+	if (stateBeforeServerDraft != null) Object.assign(chosenMeanwhile, chosen);
+}
+
+/**
+ * 下書きを戻す前のものに戻す
+ * @param draft 投稿・予約・リセットをした下書き(投稿フォームに戻したときの内容)
+ * @param isClosing 投稿フォームがこのあと閉じるかどうか。閉じるなら、閉じるまで、見えているものはそのままにしておく
+ */
+async function leaveServerDraft(draft: Misskey.entities.NoteDraft | null, isClosing = false) {
+	const before = stateBeforeServerDraft;
+	if (before == null) return;
+	serverDraftId.value = null;
+
+	// 「下書きに保存」しても投稿フォームの中身はそのまま残るので、その下書きと同じ内容のものは、もう書きかけではない
+	const isDone = (written: Written) => isBlank(written) || (draft != null && hasSameContent(written, draft));
+
+	if (before.filesToUpload.length === 0 && isDone(before)) {
+		// 書きかけがなければ、次のノートを書き始めるところに戻す。投稿するアカウントは今のまま(投稿したあとは、もう元のアカウントに戻っている)
+		Object.assign(before, { text: '', cw: null, files: [], poll: null, quoteId: null, scheduledAt: null, account: postAccount.value } satisfies Partial<FormState>);
+		// チャンネル・返信・指名の投稿フォームでは、そこで使っていた公開範囲に戻す
+		if (before.channel == null && before.reply == null && props.specified == null) Object.assign(before, chosenMeanwhile);
+	}
+
+	if (isClosing) {
+		// ハッシュタグの指定は、ほかの投稿フォームでも使うので、下書きのものを残さない
+		hashtags.value = before.hashtags;
+		withHashtags.value = before.withHashtags;
+	} else {
+		for (const key of Object.keys(replacedByServerDraft) as (keyof FormState)[]) {
+			(replacedByServerDraft[key] as Ref<unknown>).value = before[key];
+		}
+		// 投票は、一時的に空にしないと反映されない
+		poll.value = null;
+	}
+	await nextTick();
+	if (!isClosing) {
+		poll.value = before.poll;
+		// ファイルを戻すと、ファイルのほうの「小説」フラグに合わせて付いてしまうので、あとから戻す
+		isNovel.value = before.isNovel;
+		await nextTick();
+	}
+
+	const draftsData = JSON.parse(miLocalStorage.getItem('drafts') ?? '{}') as StoredDrafts;
+	for (const [key, stored] of storedBeforeServerDraft) {
+		if (stored != null && !isDone(stored.data)) {
+			draftsData[key] = stored;
+		} else {
+			delete draftsData[key];
+		}
+	}
+	miLocalStorage.setItem('drafts', JSON.stringify(draftsData));
+	storedBeforeServerDraft.clear();
+	chosenMeanwhile = {};
+	stateBeforeServerDraft = null;
+	restoredServerDraft = null;
+}
+//#endregion
+
 async function openAccountMenu(ev: PointerEvent) {
 	if (props.mock) return;
 
@@ -1419,20 +1612,26 @@ async function openAccountMenu(ev: PointerEvent) {
 			scheduled,
 		}, {
 			restore: async (draft: Misskey.entities.NoteDraft) => {
+				const before = enterServerDraft(draft); // JUICE
 				text.value = draft.text ?? '';
 				useCw.value = draft.cw != null;
 				cw.value = draft.cw ?? null;
 				visibility.value = draft.visibility;
-				localOnly.value = draft.localOnly ?? false;
+				// JUICE: 指名の下書きは、いつも連合ありで保存している(saveServerDraft を参照)。戻したときに連合ありへ変えると、
+				// そのあとで公開範囲を選び直したときに「連合なし」が外れたままになるので、下書きを戻す前の指定を使う
+				// (チャンネルの投稿フォームでは、チャンネルに合わせた指定なので、ふつうの投稿を始めるときの指定を使う)
+				localOnly.value = draft.visibility !== 'specified' ? draft.localOnly ?? false
+					: before.channel == null ? before.localOnly
+					: prefer.s.rememberNoteVisibility ? store.s.localOnly : prefer.s.defaultNoteLocalOnly;
 				isAIGenerated.value = draft.isAIGenerated ?? false;
 				hideFromMediaTimeline.value = draft.hideFromMediaTimeline ?? false;
 				isNovel.value = draft.isNovel ?? false;
 				files.value = draft.files ?? [];
 				hashtags.value = draft.hashtag ?? '';
 				if (draft.hashtag) withHashtags.value = true;
+				poll.value = null; // JUICE: 下書きに投票がないときに、書きかけの投票が残らないようにする
 				if (draft.poll) {
 					// 投票を一時的に空にしないと反映されないため
-					poll.value = null;
 					nextTick(() => {
 						poll.value = {
 							choices: draft.poll!.choices,
@@ -1445,6 +1644,7 @@ async function openAccountMenu(ev: PointerEvent) {
 				visibleUsers.value = [];
 				if (draft.visibleUserIds != null && draft.visibleUserIds.length > 0) {
 					misskeyApi('users/show', { userIds: draft.visibleUserIds }).then(users => {
+						if (serverDraftId.value !== draft.id) return; // JUICE: 待っている間に、元に戻した・別の下書きを戻した
 						users.forEach(u => pushVisibleUser(u));
 					});
 				}
@@ -1453,7 +1653,11 @@ async function openAccountMenu(ev: PointerEvent) {
 				replyTargetNote.value = draft.reply;
 				reactionAcceptance.value = draft.reactionAcceptance;
 				scheduledAt.value = draft.scheduledAt ?? null;
-				if (draft.channel) targetChannel.value = draft.channel as unknown as Misskey.entities.Channel;
+				// JUICE: 返信は、指定によらず返信先と同じところ(返信先のチャンネルか、チャンネルの外)に入る。
+				// 返信でなければ下書きのチャンネルに、下書きがチャンネルの外で書いたものなら、開いている投稿フォームのチャンネルに投稿する。
+				// ただし、公開範囲を狭くした下書きは、チャンネルに投稿すると公開になってしまうので、チャンネルの外に投稿する
+				const isLimited = draft.visibility === 'followers' || draft.visibility === 'specified';
+				setTargetChannel(draft.reply != null ? draft.reply.channel : draft.channel ?? (isLimited ? null : props.channel));
 
 				serverDraftId.value = draft.id;
 			},
@@ -1653,7 +1857,8 @@ onBeforeUnmount(() => {
 });
 
 async function canClose() {
-	if (!uploader.allItemsUploaded.value) {
+	// JUICE: 戻した下書きの裏に残っている書きかけの、まだアップロードしていないファイルも、閉じると消える
+	if (!uploader.allItemsUploaded.value || (stateBeforeServerDraft != null && stateBeforeServerDraft.filesToUpload.length > 0)) {
 		const { canceled } = await os.confirm({
 			type: 'question',
 			text: i18n.ts._postForm.quitInspiteOfThereAreUnuploadedFilesConfirm,
@@ -1875,6 +2080,11 @@ html[data-color-scheme=light] .preview {
 }
 
 .scheduledAt {
+	margin: 0 20px 16px 20px;
+}
+
+/* JUICE */
+.outsideChannel {
 	margin: 0 20px 16px 20px;
 }
 

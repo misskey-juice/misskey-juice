@@ -3283,6 +3283,7 @@ _postLanguage:
 _postForm:
   quitInspiteOfThereAreUnuploadedFilesConfirm: "尚有未上傳的檔案，確定要放棄並關閉表單嗎？"
   quitInspiteOfDeleteAndEditConfirm: "此貼文已被刪除。要中斷編輯並關閉表單嗎？正在輸入的內容將保留為草稿。"
+  willPostOutsideChannel: "此貼文將發布到頻道之外"
   uploaderTip: "檔案尚未上傳。您可以從檔案選單中設定重新命名、裁切圖片、加上浮水印、是否壓縮等選項。檔案會在發布貼文時自動上傳。\n"
   replyPlaceholder: "回覆此貼文..."
   quotePlaceholder: "引用此貼文..."
