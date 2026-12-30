@@ -103,10 +103,12 @@ SPDX-License-Identifier: AGPL-3.0-only
 								</div>
 								<div :class="$style.draftFooter">
 									<div :class="$style.draftVisibility">
-										<span :title="i18n.ts._visibility[draft.visibility]">
+										<span :title="draft.visibility === 'specified' && draft.isMutualOnly ? i18n.ts._visibility.mutual : i18n.ts._visibility[draft.visibility]">
 											<i v-if="draft.visibility === 'public'" class="ti ti-world"></i>
 											<i v-else-if="draft.visibility === 'home'" class="ti ti-home"></i>
 											<i v-else-if="draft.visibility === 'followers'" class="ti ti-lock"></i>
+											<!-- JUICE: 相互のみ -->
+											<i v-else-if="draft.visibility === 'specified' && draft.isMutualOnly" class="ti ti-friends"></i>
 											<i v-else-if="draft.visibility === 'specified'" class="ti ti-mail"></i>
 										</span>
 										<span v-if="draft.localOnly" :title="i18n.ts._visibility['disableFederation']"><i class="ti ti-rocket-off"></i></span>

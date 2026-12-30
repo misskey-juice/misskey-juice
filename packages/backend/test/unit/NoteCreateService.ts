@@ -56,6 +56,7 @@ describe('NoteCreateService', () => {
 			isAIGenerated: false,
 			hideFromMediaTimeline: false,
 			isNovel: false,
+			isMutualOnly: false,
 			updatedAt: null,
 			relayId: null,
 			relay: null,

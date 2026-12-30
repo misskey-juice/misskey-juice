@@ -2864,6 +2864,9 @@ _visibility:
   followersDescription: "Make visible to your followers only"
   specified: "Direct"
   specifiedDescription: "Make visible for specified users only"
+  mutual: "Mutuals only"
+  mutualDescription: "Visible only to people you mutually follow at the time of posting (no notifications), and to anyone you mention or reply to"
+  mutualTooManyFollowers: "You have too many mutual followers to post as \"Mutuals only\"."
   disableFederation: "Defederate"
   disableFederationDescription: "Don't transmit to other instances"
 _postForm:

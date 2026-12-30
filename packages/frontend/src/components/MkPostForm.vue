@@ -25,8 +25,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<span v-if="visibility === 'public'"><i class="ti ti-world"></i></span>
 					<span v-if="visibility === 'home'"><i class="ti ti-home"></i></span>
 					<span v-if="visibility === 'followers'"><i class="ti ti-lock"></i></span>
-					<span v-if="visibility === 'specified'"><i class="ti ti-mail"></i></span>
-					<span :class="$style.headerRightButtonText">{{ i18n.ts._visibility[visibility] }}</span>
+					<span v-if="visibility === 'specified' && !isMutualOnly"><i class="ti ti-mail"></i></span>
+					<!-- JUICE: 相互のみ -->
+					<span v-if="visibility === 'specified' && isMutualOnly"><i class="ti ti-friends"></i></span>
+					<span :class="$style.headerRightButtonText">{{ visibility === 'specified' && isMutualOnly ? i18n.ts._visibility.mutual : i18n.ts._visibility[visibility] }}</span>
 				</button>
 				<button v-else class="_button" :class="[$style.headerRightItem, $style.visibility]" disabled>
 					<span><i class="ti ti-device-tv"></i></span>
@@ -51,7 +53,12 @@ SPDX-License-Identifier: AGPL-3.0-only
 	<MkNoteSimple v-if="replyTargetNote" :class="$style.targetNote" :note="replyTargetNote"/>
 	<MkNoteSimple v-if="renoteTargetNote" :class="$style.targetNote" :note="renoteTargetNote"/>
 	<div v-if="quoteId" :class="$style.withQuote"><i class="ti ti-quote"></i> {{ i18n.ts.quoteAttached }}<button @click="quoteId = null; renoteTargetNote = null;"><i class="ti ti-x"></i></button></div>
-	<div v-if="visibility === 'specified'" :class="$style.toSpecified">
+	<!-- JUICE: 相互のみの宛先は、投稿するときにサーバーが決める -->
+	<div v-if="visibility === 'specified' && isMutualOnly" :class="[$style.toSpecified, $style.toMutualOnly]">
+		<i class="ti ti-friends"></i>
+		<div>{{ i18n.ts._visibility.mutualDescription }}</div>
+	</div>
+	<div v-else-if="visibility === 'specified'" :class="$style.toSpecified">
 		<span style="margin-right: 8px;">{{ i18n.ts.recipient }}</span>
 		<div :class="$style.visibleUsers">
 			<span v-for="u in visibleUsers" :key="u.id" :class="$style.visibleUser">
@@ -246,6 +253,8 @@ watch(showAddMfmFunction, () => prefer.commit('enableQuickAddMfmFunction', showA
 const cw = ref<string | null>(props.initialCw ?? null);
 const localOnly = ref(props.initialLocalOnly ?? (prefer.s.rememberNoteVisibility ? store.s.localOnly : prefer.s.defaultNoteLocalOnly));
 const visibility = ref(props.initialVisibility ?? (prefer.s.rememberNoteVisibility ? store.s.visibility : prefer.s.defaultNoteVisibility));
+// JUICE: 「相互のみ」。visibilityはspecifiedのまま、宛先(相互フォローの人)は投稿するときにサーバーが決める
+const isMutualOnly = ref(props.initialVisibility == null && prefer.s.rememberNoteVisibility && visibility.value === 'specified' && store.s.isMutualOnly);
 const visibleUsers = ref<Misskey.entities.UserLite[]>([]);
 if (props.initialVisibleUsers) {
 	props.initialVisibleUsers.forEach(u => pushVisibleUser(u));
@@ -403,6 +412,11 @@ watch(visibility, () => {
 	checkMissingMention();
 }, { immediate: true });
 
+// JUICE: 「指名」と「相互のみ」はどちらもvisibilityがspecifiedなので、切り替えただけでは上のwatchが動かない
+watch(isMutualOnly, () => {
+	checkMissingMention();
+});
+
 watch(visibleUsers, () => {
 	checkMissingMention();
 }, {
@@ -445,6 +459,7 @@ if ($i.isSilenced && visibility.value === 'public') {
 
 if (targetChannel.value) {
 	visibility.value = 'public';
+	isMutualOnly.value = false;
 	// JUICE: 連合するチャンネルでは、連合なしにするかはいつもの投稿と同じ設定から始める(投稿ごとに切り替えられる)
 	if (!channelCanFederate.value) localOnly.value = true;
 }
@@ -458,9 +473,16 @@ if (replyTargetNote.value && ['home', 'followers', 'specified'].includes(replyTa
 	} else {
 		visibility.value = replyTargetNote.value.visibility;
 	}
+	// JUICE: 公開以外のノートへの返信は、返信先の公開範囲に合わせる(覚えていた「相互のみ」は使わず、返信先の人だけに返信する。
+	// 公開のノートへの返信は、ふつうの投稿と同じく、覚えていた公開範囲から始まる)。
+	// 自分のノートに続きを書くときは、指名にすると宛先が空になって、自分にしか見えないノートになってしまうので、
+	// 「相互のみ」のノートの続きは「相互のみ」にして、ホーム・フォロワーのノートの続きには、覚えていた「相互のみ」を使う
+	isMutualOnly.value = visibility.value === 'specified' && replyTargetNote.value.userId === $i.id &&
+		(replyTargetNote.value.visibility === 'specified' ? replyTargetNote.value.isMutualOnly === true : isMutualOnly.value);
 
 	if (visibility.value === 'specified') {
-		if (replyTargetNote.value.visibleUserIds) {
+		// JUICE: 相互のみのノートの宛先(投稿した人の相互フォローの人)は引き継がず、投稿した人だけに返信する
+		if (replyTargetNote.value.visibleUserIds && !replyTargetNote.value.isMutualOnly) {
 			misskeyApi('users/show', {
 				userIds: replyTargetNote.value.visibleUserIds.filter(uid => uid !== $i.id && uid !== replyTargetNote.value?.userId),
 			}).then(users => {
@@ -476,6 +498,7 @@ if (replyTargetNote.value && ['home', 'followers', 'specified'].includes(replyTa
 
 if (props.specified) {
 	visibility.value = 'specified';
+	isMutualOnly.value = false;
 	pushVisibleUser(props.specified);
 }
 
@@ -492,6 +515,7 @@ function watchForDraft() {
 	watch(poll, () => saveDraft());
 	watch(files, () => saveDraft(), { deep: true });
 	watch(visibility, () => saveDraft());
+	watch(isMutualOnly, () => saveDraft());
 	watch(localOnly, () => saveDraft());
 	watch(isAIGenerated, () => saveDraft());
 	watch(hideFromMediaTimeline, () => saveDraft());
@@ -502,7 +526,8 @@ function watchForDraft() {
 }
 
 function checkMissingMention() {
-	if (visibility.value === 'specified') {
+	// JUICE: 相互のみは宛先を選ばないので、宛先に入っていないメンションを知らせない
+	if (visibility.value === 'specified' && !isMutualOnly.value) {
 		const ast = mfm.parse(text.value);
 
 		for (const x of extractMentions(ast)) {
@@ -610,12 +635,17 @@ function setVisibility() {
 		isSilenced: $i.isSilenced,
 		anchorElement: visibilityButton.value,
 		...(replyTargetNote.value ? { isReplyVisibilitySpecified: replyTargetNote.value.visibility === 'specified' } : {}),
+		// JUICE: 相互のみ
+		currentIsMutualOnly: visibility.value === 'specified' && isMutualOnly.value,
+		isReplyMutualOnly: replyTargetNote.value?.visibility === 'specified' && replyTargetNote.value.isMutualOnly === true,
 	}, {
-		changeVisibility: v => {
+		changeVisibility: (v, mutualOnly) => { // JUICE: 相互のみ (mutualOnly)
 			visibility.value = v;
+			isMutualOnly.value = v === 'specified' && mutualOnly;
 			if (prefer.s.rememberNoteVisibility) {
 				store.set('visibility', visibility.value);
-				keepAfterServerDraft({ visibility: visibility.value }); // JUICE
+				store.set('isMutualOnly', isMutualOnly.value);
+				keepAfterServerDraft({ visibility: visibility.value, isMutualOnly: isMutualOnly.value }); // JUICE
 			}
 		},
 		closed: () => dispose(),
@@ -829,11 +859,13 @@ function removeVisibleUser(id: string) {
 	visibleUsers.value = visibleUsers.value.filter(u => u.id !== id);
 }
 
-// JUICE: 投稿先のチャンネルを決める。チャンネルへの投稿は、いつも公開になるので、見せる公開範囲も、実際に投稿されるものに合わせる
+// JUICE: 投稿先のチャンネルを決める。チャンネルへの投稿は、いつも公開になる(「相互のみ」や指名にはならない)ので、
+// 見せる公開範囲も、実際に投稿されるものに合わせる
 function setTargetChannel(channel: PostFormProps['channel']) {
 	targetChannel.value = channel;
 	if (channel == null) return;
 	visibility.value = 'public';
+	isMutualOnly.value = false;
 	if (!channelCanFederate.value) localOnly.value = true;
 }
 
@@ -999,6 +1031,7 @@ type StoredDrafts = {
 			useCw: boolean;
 			cw: string | null;
 			visibility: 'public' | 'home' | 'followers' | 'specified';
+			isMutualOnly?: boolean;
 			localOnly: boolean;
 			isAIGenerated: boolean;
 			hideFromMediaTimeline: boolean;
@@ -1027,6 +1060,7 @@ function saveDraft() {
 			useCw: useCw.value,
 			cw: cw.value,
 			visibility: visibility.value,
+			isMutualOnly: visibility.value === 'specified' && isMutualOnly.value,
 			localOnly: localOnly.value,
 			isAIGenerated: isAIGenerated.value,
 			hideFromMediaTimeline: hideFromMediaTimeline.value,
@@ -1061,7 +1095,8 @@ async function saveServerDraft(options: {
 		text: text.value,
 		cw: useCw.value ? cw.value || null : null,
 		visibility: visibility.value,
-		// JUICE: 指名では「連合なし」を選べない(ボタンを出していない)ので、すぐ投稿するときと同じく、連合ありで保存する
+		isMutualOnly: visibility.value === 'specified' && isMutualOnly.value,
+		// JUICE: 指名・相互のみでは「連合なし」を選べない(ボタンを出していない)ので、すぐ投稿するときと同じく、連合ありで保存する
 		// (前に選んだ「連合なし」が残っていると、予約投稿だけ、ほかのサーバーの宛先に届かなくなる)
 		localOnly: visibility.value === 'specified' ? false : localOnly.value,
 		isAIGenerated: isAIGenerated.value,
@@ -1070,7 +1105,7 @@ async function saveServerDraft(options: {
 		hashtag: hashtags.value,
 		fileIds: files.value.map(f => f.id),
 		poll: poll.value,
-		visibleUserIds: visibleUsers.value.map(x => x.id),
+		visibleUserIds: visibility.value === 'specified' && isMutualOnly.value ? [] : visibleUsers.value.map(x => x.id),
 		renoteId: renoteTargetNote.value ? renoteTargetNote.value.id : quoteId.value ? quoteId.value : null,
 		replyId: replyTargetNote.value ? replyTargetNote.value.id : null,
 		channelId: targetChannel.value ? targetChannel.value.id : null,
@@ -1188,7 +1223,9 @@ async function post(ev?: PointerEvent) {
 		hideFromMediaTimeline: hideFromMediaTimeline.value,
 		isNovel: isNovel.value,
 		visibility: visibility.value,
-		visibleUserIds: visibility.value === 'specified' ? visibleUsers.value.map(u => u.id) : undefined,
+		visibleUserIds: visibility.value === 'specified' && !isMutualOnly.value ? visibleUsers.value.map(u => u.id) : undefined,
+		// JUICE: 相互のみ
+		isMutualOnly: visibility.value === 'specified' && isMutualOnly.value,
 		reactionAcceptance: reactionAcceptance.value,
 		// JUICE: 「自動」は表示言語で投稿する(言語の無い投稿にしない)
 		lang: lang.value ?? uiLang,
@@ -1343,6 +1380,14 @@ async function post(ev?: PointerEvent) {
 		});
 	}).catch(err => {
 		posting.value = false;
+		// JUICE: 相互フォローの人が多すぎて「相互のみ」で投稿できなかったときは、わかる言葉で知らせる
+		if ((err as any).code === 'TOO_MANY_MUTUAL_FOLLOWERS') {
+			os.alert({
+				type: 'error',
+				text: i18n.ts._visibility.mutualTooManyFollowers,
+			});
+			return;
+		}
 		os.alert({
 			type: 'error',
 			text: err.message + '\n' + (err as any).id,
@@ -1457,6 +1502,7 @@ const replacedByServerDraft = {
 	reply: replyTargetNote,
 	renote: renoteTargetNote,
 	visibility,
+	isMutualOnly,
 	localOnly,
 	visibleUsers,
 	text,
@@ -1617,7 +1663,8 @@ async function openAccountMenu(ev: PointerEvent) {
 				useCw.value = draft.cw != null;
 				cw.value = draft.cw ?? null;
 				visibility.value = draft.visibility;
-				// JUICE: 指名の下書きは、いつも連合ありで保存している(saveServerDraft を参照)。戻したときに連合ありへ変えると、
+				isMutualOnly.value = draft.visibility === 'specified' && draft.isMutualOnly; // JUICE
+				// JUICE: 指名・相互のみの下書きは、いつも連合ありで保存している(saveServerDraft を参照)。戻したときに連合ありへ変えると、
 				// そのあとで公開範囲を選び直したときに「連合なし」が外れたままになるので、下書きを戻す前の指定を使う
 				// (チャンネルの投稿フォームでは、チャンネルに合わせた指定なので、ふつうの投稿を始めるときの指定を使う)
 				localOnly.value = draft.visibility !== 'specified' ? draft.localOnly ?? false
@@ -1785,6 +1832,7 @@ onMounted(() => {
 				useCw.value = draft.data.useCw;
 				cw.value = draft.data.cw;
 				visibility.value = draft.data.visibility;
+				isMutualOnly.value = draft.data.visibility === 'specified' && draft.data.isMutualOnly === true;
 				localOnly.value = draft.data.localOnly;
 				isAIGenerated.value = draft.data.isAIGenerated ?? false;
 				hideFromMediaTimeline.value = draft.data.hideFromMediaTimeline ?? false;
@@ -1811,6 +1859,7 @@ onMounted(() => {
 			useCw.value = init.cw != null;
 			cw.value = init.cw ?? null;
 			visibility.value = init.visibility;
+			isMutualOnly.value = init.visibility === 'specified' && init.isMutualOnly === true;
 			localOnly.value = init.localOnly ?? false;
 			isAIGenerated.value = init.isAIGenerated ?? false;
 			hideFromMediaTimeline.value = init.hideFromMediaTimeline ?? false;
@@ -1824,7 +1873,8 @@ onMounted(() => {
 					expiredAfter: null,
 				};
 			}
-			if (init.visibleUserIds) {
+			// JUICE: 相互のみのノートの宛先は、投稿し直すときにサーバーが決め直す
+			if (init.visibleUserIds && !isMutualOnly.value) {
 				misskeyApi('users/show', { userIds: init.visibleUserIds }).then(users => {
 					users.forEach(u => pushVisibleUser(u));
 				});
@@ -2060,6 +2110,15 @@ html[data-color-scheme=light] .preview {
 	margin-bottom: 8px;
 	overflow: auto;
 	white-space: nowrap;
+}
+
+/* JUICE: 相互のみのときに宛先の代わりに出す説明は長いので、横にスクロールさせずに折り返す */
+.toMutualOnly {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	font-size: 90%;
+	white-space: normal;
 }
 
 .visibleUsers {

@@ -3275,6 +3275,9 @@ _visibility:
   followersDescription: "僅發布至關注者"
   specified: "指定使用者"
   specifiedDescription: "僅發布至指定使用者"
+  mutual: "僅互相追隨"
+  mutualDescription: "僅對發文時互相追隨的人公開(不發送通知)。被提及的人與回覆的對象也看得到"
+  mutualTooManyFollowers: "互相追隨的人過多，無法以「僅互相追隨」發布。"
   disableFederation: "停用聯邦"
   disableFederationDescription: "不發送到其他伺服器"
 _postLanguage:

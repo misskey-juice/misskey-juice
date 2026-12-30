@@ -2864,6 +2864,9 @@ _visibility:
   followersDescription: "仅关注者可见"
   specified: "指定用户"
   specifiedDescription: "仅发送至指定用户"
+  mutual: "仅互关"
+  mutualDescription: "仅对发帖时互相关注的人公开(不发送通知)。被提及的人和回复的对象也能看到"
+  mutualTooManyFollowers: "互相关注的人过多，无法以“仅互关”发布。"
   disableFederation: "仅限本地"
   disableFederationDescription: "不发送到其他服务器"
 _postForm:

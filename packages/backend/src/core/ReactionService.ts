@@ -320,7 +320,10 @@ export class ReactionService {
 		}
 
 		//#region 配信
-		if (this.userEntityService.isLocalUser(user) && !note.localOnly) {
+		// JUICE: 「相互のみ」のノート(このサーバーの人のノート)へのリアクションは、ほかのサーバーに配送しない。
+		// 指名のノートへのリアクションは宛先の人みんなのサーバーに送るが、「相互のみ」の宛先は多いと1000人いて、
+		// リアクションのたびにその全員へ送ることになるため(投稿した人には、このサーバーの中で通知が届く)
+		if (this.userEntityService.isLocalUser(user) && !note.localOnly && !note.isMutualOnly) {
 			const content = this.apRendererService.addContext(await this.apRendererService.renderLike(record, note));
 			const dm = this.apDeliverManagerService.createDeliverManager(user, content);
 			if (note.userHost !== null) {
@@ -381,7 +384,8 @@ export class ReactionService {
 		});
 
 		//#region 配信
-		if (this.userEntityService.isLocalUser(user) && !note.localOnly) {
+		// JUICE: 「相互のみ」のノートへのリアクションは配送していないので、取り消しも配送しない
+		if (this.userEntityService.isLocalUser(user) && !note.localOnly && !note.isMutualOnly) {
 			const content = this.apRendererService.addContext(this.apRendererService.renderUndo(await this.apRendererService.renderLike(exist, note), user));
 			const dm = this.apDeliverManagerService.createDeliverManager(user, content);
 			if (note.userHost !== null) {

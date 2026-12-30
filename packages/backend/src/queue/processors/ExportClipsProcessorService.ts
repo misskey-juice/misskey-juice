@@ -19,6 +19,7 @@ import { IdService } from '@/core/IdService.js';
 import { NotificationService } from '@/core/NotificationService.js';
 import { QueryService } from '@/core/QueryService.js';
 import { shouldHideNoteByTime } from '@/misc/should-hide-note-by-time.js';
+import { visibleUserIdsForViewer } from '@/misc/mutual-only.js';
 import { QueueLoggerService } from '../QueueLoggerService.js';
 import type * as Bull from 'bullmq';
 import type { DbJobDataWithUser } from '../types.js';
@@ -170,7 +171,7 @@ export class ExportClipsProcessorService {
 				if (clipNote.note.hasPoll) {
 					poll = await this.pollsRepository.findOneByOrFail({ noteId: clipNote.note.id });
 				}
-				const content = JSON.stringify(this.serializeClipNote(clipNote, poll));
+				const content = JSON.stringify(this.serializeClipNote(clipNote, poll, userId));
 				const isFirst = exportedClipNotesCount === 0;
 				await writer.write(isFirst ? content : ',\n' + content);
 
@@ -189,7 +190,7 @@ export class ExportClipsProcessorService {
 		};
 	}
 
-	private serializeClipNote(clip: MiClipNote & { note: MiNote & { user: MiUser } }, poll: MiPoll | undefined): Record<string, unknown> {
+	private serializeClipNote(clip: MiClipNote & { note: MiNote & { user: MiUser } }, poll: MiPoll | undefined, exporterId: MiUser['id'] | null = null): Record<string, unknown> {
 		return {
 			id: clip.id,
 			createdAt: this.idService.parse(clip.id).date.toISOString(),
@@ -203,7 +204,8 @@ export class ExportClipsProcessorService {
 				poll: poll,
 				cw: clip.note.cw,
 				visibility: clip.note.visibility,
-				visibleUserIds: clip.note.visibleUserIds,
+				// JUICE: 「相互のみ」の宛先の一覧は入れない(エクスポートする人自身が宛先に入っているかどうかだけ)
+				visibleUserIds: visibleUserIdsForViewer(clip.note, exporterId),
 				localOnly: clip.note.localOnly,
 				reactionAcceptance: clip.note.reactionAcceptance,
 				uri: clip.note.uri,

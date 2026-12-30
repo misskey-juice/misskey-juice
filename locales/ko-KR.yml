@@ -2864,6 +2864,9 @@ _visibility:
   followersDescription: "팔로워에게만 공개"
   specified: "다이렉트"
   specifiedDescription: "지정한 유저에게만 공개"
+  mutual: "맞팔로우만"
+  mutualDescription: "게시 시점에 서로 팔로우하는 사람에게만 공개 (알림 없음). 멘션한 사람과 답글 상대에게도 전달됩니다"
+  mutualTooManyFollowers: "맞팔로우하는 사람이 너무 많아 \"맞팔로우만\"으로는 게시할 수 없습니다."
   disableFederation: "연합에 보내지 않기"
   disableFederationDescription: "다른 서버로 보내지 않습니다"
 _postForm:

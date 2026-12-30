@@ -3344,6 +3344,9 @@ _visibility:
   followersDescription: "自分のフォロワーのみに公開"
   specified: "指名"
   specifiedDescription: "指定したユーザーのみに公開"
+  mutual: "相互のみ"
+  mutualDescription: "投稿した時点で相互フォローの人だけに公開(通知はしません)。メンションした人と返信先の人にも届きます"
+  mutualTooManyFollowers: "相互フォローの人が多すぎるため、「相互のみ」では投稿できません。"
   disableFederation: "連合なし"
   disableFederationDescription: "他サーバーへの配信を行いません"
 

@@ -13,8 +13,11 @@ import { GlobalEventService } from '@/core/GlobalEventService.js';
 import { ApRendererService } from '@/core/activitypub/ApRendererService.js';
 import { UserEntityService } from '@/core/entities/UserEntityService.js';
 import { ApDeliverManagerService } from '@/core/activitypub/ApDeliverManagerService.js';
+import { addressMutualOnlyNote, mutualOnlyCopyUri } from '@/core/activitypub/misc/mutual-only-delivery.js';
+import { getApId } from '@/core/activitypub/type.js';
 import { bindThis } from '@/decorators.js';
 import { UserBlockingService } from '@/core/UserBlockingService.js';
+import { trackPromise } from '@/misc/promise-tracker.js';
 
 @Injectable()
 export class PollService {
@@ -100,9 +103,30 @@ export class PollService {
 		if (user == null) throw new Error('note not found');
 
 		if (this.userEntityService.isLocalUser(user)) {
+			// JUICE: 「相互のみ」のノートは、ノートを届けたサーバーにだけ送る
+			if (note.isMutualOnly) {
+				await this.deliverMutualOnlyQuestionUpdate(user, note);
+				return;
+			}
+
 			const content = this.apRendererService.addContext(this.apRendererService.renderUpdate(await this.apRendererService.renderNote(note, false), user));
 			this.apDeliverManagerService.deliverToFollowers(user, content);
 			this.relayService.deliverToRelays(user, content);
 		}
+	}
+
+	// JUICE: 「相互のみ」のノートの投票の更新を配送する(届け先と宛先の書き方は、ノートを投稿したときと同じ)
+	@bindThis
+	private async deliverMutualOnlyQuestionUpdate(user: { id: MiUser['id']; host: null; }, note: MiNote): Promise<void> {
+		const apNote = await this.apRendererService.renderNote(note, false);
+
+		const delivering = this.apDeliverManagerService.deliverMutualOnly(user, note, copy => {
+			const object = addressMutualOnlyNote(apNote, copy);
+			const activity = this.apRendererService.renderUpdate(object, user);
+			// 公開のノートではないので、アクティビティの宛先もノートと同じにする
+			return this.apRendererService.addContext({ ...activity, id: mutualOnlyCopyUri(getApId(activity), copy), to: object.to });
+		});
+		trackPromise(delivering);
+		await delivering;
 	}
 }

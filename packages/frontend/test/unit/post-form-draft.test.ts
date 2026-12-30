@@ -5,7 +5,8 @@
 
 // JUICE: サーバーに保存した下書きを投稿フォームに戻したときの、投稿先と公開範囲。
 // 公開範囲を狭くした下書きが公開で投稿されたり、次に書いたものまで下書きの投稿先に投稿されたり、
-// 書きかけだったものが消えたりしないことを確かめる
+// 書きかけだったものが消えたりしないことを確かめる。
+// (最後に、返信を書き始めるときの公開範囲も確かめている)
 
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/vue';
@@ -58,6 +59,7 @@ function createDraft(data: Partial<Misskey.entities.NoteDraft>): Misskey.entitie
 		cw: null,
 		visibility: 'public',
 		visibleUserIds: [],
+		isMutualOnly: false,
 		localOnly: false,
 		files: [],
 		reactionAcceptance: null,
@@ -134,8 +136,8 @@ async function mountForm(props: { channel?: typeof channel, specified?: Misskey.
 		/** 公開範囲を選び直す */
 		async changeVisibility(visibility: string) {
 			await fireEvent.click(container.querySelector(':is(.ti-world, .ti-home, .ti-lock, .ti-mail)')!.closest('button')!);
-			const events = vi.mocked(os.popup).mock.lastCall![2] as unknown as { changeVisibility: (visibility: string) => void };
-			events.changeVisibility(visibility);
+			const events = vi.mocked(os.popup).mock.lastCall![2] as unknown as { changeVisibility: (visibility: string, isMutualOnly: boolean) => void };
+			events.changeVisibility(visibility, false);
 			await settle();
 		},
 
@@ -254,7 +256,7 @@ beforeEach(() => {
 afterEach(() => {
 	cleanup();
 	miLocalStorage.removeItem('drafts');
-	for (const key of ['visibility', 'localOnly', 'postFormHashtags', 'postFormWithHashtags'] as const) store.reset(key);
+	for (const key of ['visibility', 'localOnly', 'isMutualOnly', 'postFormHashtags', 'postFormWithHashtags'] as const) store.reset(key);
 	vi.clearAllMocks();
 });
 
@@ -263,6 +265,7 @@ describe('MkPostForm: 下書きを戻したとき', () => {
 		test.each([
 			['フォロワー', { visibility: 'followers' }, { visibility: 'followers' }],
 			['指名', { visibility: 'specified', visibleUserIds: ['carol'] }, { visibility: 'specified', visibleUserIds: ['carol'] }],
+			['相互のみ', { visibility: 'specified', isMutualOnly: true }, { visibility: 'specified', isMutualOnly: true, visibleUserIds: undefined }],
 		] as [string, Partial<Misskey.entities.NoteDraft>, Partial<Misskey.entities.NotesCreateRequest>][])('%s', async (_, data, expected) => {
 			for (const reply of [undefined, noteOutside]) {
 				const form = await mountForm({ channel });
@@ -283,11 +286,12 @@ describe('MkPostForm: 下書きを戻したとき', () => {
 			{ reply: noteInChannel, replyId: noteInChannel.id },
 			// 返信がどこに入るかは、返信先で決まる(下書きの公開範囲は使われない)
 			{ reply: noteInChannel, replyId: noteInChannel.id, visibility: 'followers' },
+			{ reply: noteInChannel, replyId: noteInChannel.id, visibility: 'specified', isMutualOnly: true },
 		] as Partial<Misskey.entities.NoteDraft>[]) {
 			const form = await mountForm();
 			await form.restore(createDraft(data));
 
-			expect(await form.post()).toMatchObject({ channelId: channel.id, visibility: 'public', localOnly: true });
+			expect(await form.post()).toMatchObject({ channelId: channel.id, visibility: 'public', isMutualOnly: false, localOnly: true });
 			cleanup();
 		}
 	});
@@ -371,6 +375,11 @@ describe('MkPostForm: 下書きを戻したとき', () => {
 		expect(await form.post()).toMatchObject({ visibility: 'specified', visibleUserIds: ['carol'] });
 
 		expect(await form.post('next')).toMatchObject({ visibility: 'specified', visibleUserIds: ['bob'] });
+
+		await form.restore(createDraft({ visibility: 'specified', isMutualOnly: true }));
+		expect(await form.post()).toMatchObject({ visibility: 'specified', isMutualOnly: true, visibleUserIds: undefined });
+
+		expect(await form.post('after the mutual-only note')).toMatchObject({ visibility: 'specified', isMutualOnly: false, visibleUserIds: ['bob'] });
 	});
 
 	test('リセットしたときも、下書きを戻す前の投稿先・公開範囲に戻る。戻した下書きは消さない', async () => {
@@ -1022,6 +1031,7 @@ describe('MkPostForm: 下書きを戻したとき', () => {
 			const scheduledAt = Date.now() + 60 * 60 * 1000;
 			for (const [data, expected] of [
 				[{ visibleUserIds: ['carol'] }, { visibleUserIds: ['carol'] }],
+				[{ isMutualOnly: true }, { isMutualOnly: true, visibleUserIds: [] }],
 			]) {
 				const form = await mountForm();
 				await form.restore(createDraft({ visibility: 'specified', reply: noteOutside, replyId: noteOutside.id, scheduledAt, ...data }));
@@ -1038,5 +1048,48 @@ describe('MkPostForm: 下書きを戻したとき', () => {
 				cleanup();
 			}
 		});
+	});
+});
+
+describe('MkPostForm: 「相互のみ」を覚えているときに返信すると', () => {
+	beforeEach(() => {
+		Object.assign(prefer.s, { rememberNoteVisibility: true });
+		store.set('visibility', 'specified');
+		store.set('isMutualOnly', true);
+	});
+
+	const reply = async (data: Partial<Misskey.entities.Note>) => {
+		const form = await mountForm({ reply: { ...noteOutside, ...data } });
+		const params = await form.post('reply');
+		cleanup();
+		return params;
+	};
+	const mine = { userId: 'me', user: createUser('me') };
+
+	test('公開のノートと、自分のホーム・フォロワー・「相互のみ」のノートへの返信は「相互のみ」で始まる', async () => {
+		for (const data of [
+			{ visibility: 'public' },
+			{ ...mine, visibility: 'public' },
+			{ ...mine, visibility: 'home' },
+			{ ...mine, visibility: 'followers' },
+			{ ...mine, visibility: 'specified', isMutualOnly: true },
+		] as Partial<Misskey.entities.Note>[]) {
+			expect(await reply(data)).toMatchObject({ visibility: 'specified', isMutualOnly: true, visibleUserIds: undefined });
+		}
+	});
+
+	test('ほかの人の公開以外のノートへの返信は、その人だけへの指名で始まる', async () => {
+		for (const data of [
+			{ visibility: 'home' },
+			{ visibility: 'followers' },
+			{ visibility: 'specified' },
+			{ visibility: 'specified', isMutualOnly: true, visibleUserIds: ['me'] },
+		] as Partial<Misskey.entities.Note>[]) {
+			expect(await reply(data)).toMatchObject({ visibility: 'specified', isMutualOnly: false, visibleUserIds: ['bob'] });
+		}
+	});
+
+	test('自分の指名のノートへの返信は、同じ宛先への指名で始まる', async () => {
+		expect(await reply({ ...mine, visibility: 'specified', visibleUserIds: ['carol'] })).toMatchObject({ visibility: 'specified', isMutualOnly: false, visibleUserIds: ['carol'] });
 	});
 });

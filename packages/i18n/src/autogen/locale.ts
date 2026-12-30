@@ -12731,6 +12731,18 @@ export interface Locale extends ILocale {
          */
         "specifiedDescription": string;
         /**
+         * 相互のみ
+         */
+        "mutual": string;
+        /**
+         * 投稿した時点で相互フォローの人だけに公開(通知はしません)。メンションした人と返信先の人にも届きます
+         */
+        "mutualDescription": string;
+        /**
+         * 相互フォローの人が多すぎるため、「相互のみ」では投稿できません。
+         */
+        "mutualTooManyFollowers": string;
+        /**
          * 連合なし
          */
         "disableFederation": string;

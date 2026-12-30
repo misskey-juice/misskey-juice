@@ -23,6 +23,8 @@ import { bindThis } from '@/decorators.js';
 import { SearchService } from '@/core/SearchService.js';
 import { ModerationLogService } from '@/core/ModerationLogService.js';
 import { isQuote, isRenote } from '@/misc/is-renote.js';
+import { mutualOnlyCopyUri } from '@/core/activitypub/misc/mutual-only-delivery.js';
+import { trackPromise } from '@/misc/promise-tracker.js';
 
 @Injectable()
 export class NoteDeleteService {
@@ -73,7 +75,11 @@ export class NoteDeleteService {
 			});
 
 			//#region ローカルの投稿なら削除アクティビティを配送
-			if (this.userEntityService.isLocalUser(user) && !note.localOnly) {
+			// JUICE: 指名(「相互のみ」を含む)の、中身のないRenoteは連合していない(Announceにできない)ので、取り消しも送らない。
+			// (送ろうとすると renderAnnounce が例外を出して、ノートを削除できなくなる)
+			const isUnfederatedPureRenote = note.visibility === 'specified' && isRenote(note) && !isQuote(note);
+
+			if (this.userEntityService.isLocalUser(user) && !note.localOnly && !isUnfederatedPureRenote) {
 				let renote: MiNote | null = null;
 
 				// if deleted note is renote
@@ -122,7 +128,8 @@ export class NoteDeleteService {
 				noteUserId: note.userId,
 				noteUserUsername: user.username,
 				noteUserHost: user.host,
-				note: note,
+				// JUICE: 「相互のみ」の宛先の一覧(投稿した人の相互フォローの人)は、ログに残さない
+				note: note.isMutualOnly ? { ...note, visibleUserIds: [] } : note,
 			});
 		}
 	}
@@ -169,6 +176,19 @@ export class NoteDeleteService {
 
 	@bindThis
 	private async deliverToConcerned(user: { id: MiLocalUser['id']; host: null; }, note: MiNote, content: any) {
+		// JUICE: 「相互のみ」のノートは、ノートを届けたサーバー(宛先の人・メンションした人・返信先の人のサーバー)にだけ送る。
+		// フォロワーへ送るだけだと、投稿のあとでフォローを外した宛先の人のサーバーにノートが残ってしまう。
+		// 分けて送ったノートは、それぞれ消す
+		if (note.isMutualOnly) {
+			const delivering = this.apDeliverManagerService.deliverMutualOnly(user, note, copy => {
+				const tombstone = this.apRendererService.renderTombstone(mutualOnlyCopyUri(`${this.config.url}/notes/${note.id}`, copy));
+				return this.apRendererService.addContext(this.apRendererService.renderDelete(tombstone, user));
+			}, { coverMissing: true });
+			trackPromise(delivering);
+			await delivering;
+			return;
+		}
+
 		this.apDeliverManagerService.deliverToFollowers(user, content);
 		this.relayService.deliverToRelays(user, content);
 		this.apDeliverManagerService.deliverToUsers(user, content, [

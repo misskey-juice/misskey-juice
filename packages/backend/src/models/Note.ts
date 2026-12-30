@@ -203,6 +203,14 @@ export class MiNote {
 	})
 	public visibleUserIds: MiUser['id'][];
 
+	// JUICE: 「相互のみ」で投稿したノート。投稿した時点で相互フォローの人を visibleUserIds に入れた指名(specified)のノートで、
+	// 宛先の人はメンションにしない(通知しない)。後から相互になった人には見えない(Fedibirdと同じ)
+	@Column('boolean', {
+		default: false,
+		comment: 'Whether this note was posted to the mutual followers of the author at that time (JUICE).',
+	})
+	public isMutualOnly: boolean;
+
 	@Index('IDX_NOTE_MENTIONS', { synchronize: false })
 	@Column({
 		...id(),

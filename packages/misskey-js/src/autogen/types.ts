@@ -5296,6 +5296,7 @@ export type components = {
             visibility: 'public' | 'home' | 'followers' | 'specified';
             mentions?: string[];
             visibleUserIds?: string[];
+            isMutualOnly?: boolean;
             fileIds?: string[];
             files?: components['schemas']['DriveFile'][];
             tags?: string[];
@@ -5403,6 +5404,7 @@ export type components = {
             isAIGenerated: boolean;
             hideFromMediaTimeline: boolean;
             isNovel: boolean;
+            isMutualOnly: boolean;
             /** @enum {string|null} */
             reactionAcceptance: 'likeOnly' | 'likeOnlyForRemote' | 'nonSensitiveOnly' | 'nonSensitiveOnlyForLocalLikeOnlyForRemote' | null;
             scheduledAt: number | null;
@@ -35670,6 +35672,8 @@ export interface operations {
                      */
                     visibility?: 'public' | 'home' | 'followers' | 'specified';
                     visibleUserIds?: string[];
+                    /** @default false */
+                    isMutualOnly?: boolean;
                     cw?: string | null;
                     lang?: string | null;
                     /** @default false */
@@ -35927,6 +35931,8 @@ export interface operations {
                     hideFromMediaTimeline?: boolean;
                     /** @default false */
                     isNovel?: boolean;
+                    /** @default false */
+                    isMutualOnly?: boolean;
                     /**
                      * @default null
                      * @enum {string|null}
@@ -36171,6 +36177,7 @@ export interface operations {
                     isAIGenerated?: boolean;
                     hideFromMediaTimeline?: boolean;
                     isNovel?: boolean;
+                    isMutualOnly?: boolean;
                     /** @enum {string|null} */
                     reactionAcceptance?: null | 'likeOnly' | 'likeOnlyForRemote' | 'nonSensitiveOnly' | 'nonSensitiveOnlyForLocalLikeOnlyForRemote';
                     /** Format: misskey:id */

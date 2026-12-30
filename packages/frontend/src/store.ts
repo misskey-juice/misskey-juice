@@ -44,6 +44,11 @@ export const store = markRaw(new Pizzax('base', {
 		where: 'deviceAccount',
 		default: false,
 	},
+	// JUICE: 公開範囲を覚えておく設定のとき、「相互のみ」を選んでいたか(visibilityはspecified)
+	isMutualOnly: {
+		where: 'deviceAccount',
+		default: false,
+	},
 	showPreview: {
 		where: 'device',
 		default: false,

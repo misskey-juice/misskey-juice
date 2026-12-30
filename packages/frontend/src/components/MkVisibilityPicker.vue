@@ -30,7 +30,16 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<span :class="$style.itemDescription">{{ i18n.ts._visibility.followersDescription }}</span>
 			</div>
 		</button>
-		<button key="specified" class="_button" :class="[$style.item, { [$style.active]: v === 'specified' }]" data-index="4" @click="choose('specified')">
+		<!-- JUICE: 相互のみ(投稿した時点で相互フォローの人を宛先にした指名のノート)。指名のノートへの返信では選べない
+		(公開・ホーム・フォロワーと同じ。やりとりの外の人にまで返信が見えてしまうため)。返信先が「相互のみ」のノートなら選べる -->
+		<button key="mutual" :disabled="isReplyVisibilitySpecified && !isReplyMutualOnly" class="_button" :class="[$style.item, { [$style.active]: v === 'specified' && mutualOnly }]" data-index="4" @click="choose('specified', true)">
+			<div :class="$style.icon"><i class="ti ti-friends"></i></div>
+			<div :class="$style.body">
+				<span :class="$style.itemTitle">{{ i18n.ts._visibility.mutual }}</span>
+				<span :class="$style.itemDescription">{{ i18n.ts._visibility.mutualDescription }}</span>
+			</div>
+		</button>
+		<button key="specified" class="_button" :class="[$style.item, { [$style.active]: v === 'specified' && !mutualOnly }]" data-index="5" @click="choose('specified')">
 			<div :class="$style.icon"><i class="ti ti-mail"></i></div>
 			<div :class="$style.body">
 				<span :class="$style.itemTitle">{{ i18n.ts._visibility.specified }}</span>
@@ -54,19 +63,28 @@ const props = withDefaults(defineProps<{
 	isSilenced: boolean;
 	anchorElement?: HTMLElement | null;
 	isReplyVisibilitySpecified?: boolean;
+	// JUICE: 今「相互のみ」を選んでいるか
+	currentIsMutualOnly?: boolean;
+	// JUICE: 返信先が「相互のみ」のノートか
+	isReplyMutualOnly?: boolean;
 }>(), {
+	currentIsMutualOnly: false,
+	isReplyMutualOnly: false,
 });
 
 const emit = defineEmits<{
-	(ev: 'changeVisibility', v: typeof Misskey.noteVisibilities[number]): void;
+	// JUICE: mutualOnlyは「相互のみ」を選んだときだけtrue(visibilityはspecified)
+	(ev: 'changeVisibility', v: typeof Misskey.noteVisibilities[number], mutualOnly: boolean): void;
 	(ev: 'closed'): void;
 }>();
 
 const v = ref(props.currentVisibility);
+const mutualOnly = ref(props.currentIsMutualOnly);
 
-function choose(visibility: typeof Misskey.noteVisibilities[number]): void {
+function choose(visibility: typeof Misskey.noteVisibilities[number], isMutualOnly = false): void {
 	v.value = visibility;
-	emit('changeVisibility', visibility);
+	mutualOnly.value = isMutualOnly;
+	emit('changeVisibility', visibility, isMutualOnly);
 	nextTick(() => {
 		if (modal.value) modal.value.close();
 	});
@@ -77,6 +95,11 @@ function choose(visibility: typeof Misskey.noteVisibilities[number]): void {
 .root {
 	min-width: 240px;
 	padding: 8px 0;
+
+	/* JUICE: 「相互のみ」の説明が長いので、横に広がりすぎないようにする(入りきらない説明は折り返す) */
+	&:not(.asDrawer) {
+		max-width: min(360px, 100vw);
+	}
 
 	&.asDrawer {
 		padding: 12px 0 max(env(safe-area-inset-bottom, 0px), 12px) 0;
@@ -141,9 +164,7 @@ function choose(visibility: typeof Misskey.noteVisibilities[number]): void {
 
 .body {
 	flex: 1 1 auto;
-	white-space: nowrap;
 	overflow: hidden;
-	text-overflow: ellipsis;
 }
 
 .itemTitle {

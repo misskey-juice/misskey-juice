@@ -84,6 +84,8 @@ export class PostScheduledNoteProcessorService {
 				reactionAcceptance: draft.reactionAcceptance,
 				visibility: draft.visibility,
 				visibleUserIds: draft.visibleUserIds,
+				// JUICE: 「相互のみ」は、予約した時刻に相互フォローの人を宛先にする
+				isMutualOnly: draft.isMutualOnly,
 				channelId: draft.channelId,
 			});
 

@@ -79,6 +79,8 @@ export class NoteDraftService {
 		}
 		//#endregion
 
+		await this.normalizeMutualOnly(data);
+
 		await this.validate(me, data);
 
 		const draft = await this.noteDraftsRepository.insertOne({
@@ -118,6 +120,8 @@ export class NoteDraftService {
 			}
 		}
 		//#endregion
+
+		await this.normalizeMutualOnly(data, draft);
 
 		await this.validate(me, data);
 
@@ -165,6 +169,26 @@ export class NoteDraftService {
 		}
 
 		return draft;
+	}
+
+	// JUICE: 「相互のみ」の下書きの、公開範囲と宛先をそろえる。
+	// - 「相互のみ」の下書きは、指名(宛先は空。相互フォローの人は投稿するときに決める)として保存する
+	// - 投稿するとチャンネルに入る下書きは、公開の投稿になるので「相互のみ」にしない。
+	//   返信がどこに入るかは、投稿するときと同じく、指定したチャンネルではなく返信先で決まる(NoteCreateService.fetchAndCreate を参照)
+	@bindThis
+	private async normalizeMutualOnly(data: Partial<NoteDraftOptions>, current?: MiNoteDraft): Promise<void> {
+		if (!(data.isMutualOnly ?? current?.isMutualOnly)) return;
+
+		const replyId = data.replyId !== undefined ? data.replyId : current?.replyId;
+		const reply = replyId != null ? await this.notesRepository.findOneBy({ id: replyId }) : null;
+		const channelId = reply != null ? reply.channelId : data.channelId !== undefined ? data.channelId : current?.channelId;
+
+		if (channelId != null) {
+			data.isMutualOnly = false;
+		} else if (data.isMutualOnly) {
+			data.visibility = 'specified';
+			data.visibleUserIds = [];
+		}
 	}
 
 	@bindThis
