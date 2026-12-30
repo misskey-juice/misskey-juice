@@ -4,7 +4,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 -->
 
 <template>
-<component :is="prefer.s.enablePullToRefresh ? MkPullToRefresh : 'div'" :refresher="() => reloadTimeline()">
+<component :is="prefer.s.enablePullToRefresh ? MkPullToRefresh : 'div'" :data-juice-refresh-hotkey="props.refreshHotkey ? refreshHotkeyId : null" :refresher="() => reloadTimeline()">
 	<MkLoading v-if="paginator.fetching.value"/>
 
 	<MkError v-else-if="paginator.error.value" @retry="paginator.init()"/>
@@ -19,6 +19,19 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<div :class="$style.newBg2"></div>
 			<button class="_button" :class="$style.newButton" @click="releaseQueue()"><i class="ti ti-circle-arrow-up"></i> {{ i18n.ts.newNote }}</button>
 		</div>
+		<!-- JUICE: 「.」キーで新着を取りに行っている間の表示。ノートの位置が動かないよう、高さ0の枠から浮かせて重ねる -->
+		<Transition
+			:enterActiveClass="prefer.s.animation ? $style.transition_refreshing_enterActive : ''"
+			:leaveActiveClass="prefer.s.animation ? $style.transition_refreshing_leaveActive : ''"
+			:enterFromClass="prefer.s.animation ? $style.transition_refreshing_enterFrom : ''"
+			:leaveToClass="prefer.s.animation ? $style.transition_refreshing_leaveTo : ''"
+		>
+			<div v-if="refreshing" :class="$style.refreshing">
+				<div :class="$style.refreshingBody"><MkLoading :em="true"/></div>
+			</div>
+		</Transition>
+		<!-- JUICE: 上の表示の読み上げ用。role="status"は中身が変わったときに読まれるので、要素は置いたままにして文言だけ切り替える -->
+		<div v-if="props.refreshHotkey" :class="$style.refreshingStatus" role="status">{{ refreshing ? i18n.ts.refreshing : '' }}</div>
 		<component
 			:is="prefer.s.animation ? TransitionGroup : 'div'"
 			:class="[$style.notes, props.pixelfedMode && $style.pixelfedFeed]"
@@ -56,11 +69,11 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { computed, watch, onUnmounted, provide, useTemplateRef, TransitionGroup, onMounted, shallowRef, ref, markRaw } from 'vue';
+import { computed, watch, onUnmounted, provide, useTemplateRef, TransitionGroup, onMounted, onActivated, onDeactivated, shallowRef, ref, markRaw } from 'vue';
 import * as Misskey from 'misskey-js';
 import { useInterval } from '@@/js/use-interval.js';
 import { useDocumentVisibility } from '@@/js/use-document-visibility.js';
-import { getScrollContainer, scrollToTop } from '@@/js/scroll.js';
+import { getScrollContainer, isHeadVisible, scrollToTop } from '@@/js/scroll.js';
 import type { BasicTimelineType } from '@/timelines.js';
 import type { SoundStore } from '@/preferences/def.js';
 import type { IPaginator, MisskeyEntity } from '@/utility/paginator.js';
@@ -77,7 +90,9 @@ import { i18n } from '@/i18n.js';
 import { DI } from '@/di.js';
 import { globalEvents, useGlobalEvent } from '@/events.js';
 import { isSeparatorNeeded, getSeparatorInfo } from '@/utility/timeline-date-separate.js';
-import { Paginator } from '@/utility/paginator.js';
+import { Paginator, SECOND_FETCH_LIMIT } from '@/utility/paginator.js';
+import { makeHotkey } from '@/utility/hotkey.js';
+import { randomId } from '@/utility/random-id.js';
 
 const props = withDefaults(defineProps<{
 	src: BasicTimelineType | 'mentions' | 'directs' | 'list' | 'antenna' | 'channel' | 'role' | 'relay';
@@ -102,6 +117,10 @@ const props = withDefaults(defineProps<{
 	// このコンポーネント自身のsrcが実際のタイムライン種別('home'等)になり'media'にはならないため、
 	// 別途boolean propとして渡してもらう
 	pixelfedMode?: boolean;
+	// JUICE: 「.」キーでの更新(Xと同じく、スクロール中なら先頭へ戻るだけ・先頭に居れば新着を取りに行く)を有効にするか。
+	// ページの主役になっているタイムラインでだけ有効にする(デッキのカラムやウィジェットのように、
+	// 同じ画面にいくつも並ぶ場所は対象にしない)。マウント時の値で決まり、途中で切り替えても反映されない
+	refreshHotkey?: boolean;
 }>(), {
 	withRenotes: true,
 	withReplies: false,
@@ -113,6 +132,7 @@ const props = withDefaults(defineProps<{
 	sound: false,
 	customSound: null,
 	pixelfedMode: false,
+	refreshHotkey: false,
 });
 
 provide('inTimeline', true);
@@ -472,6 +492,168 @@ function reloadTimeline() {
 	});
 }
 
+//#region JUICE: 「.」キーでの更新
+// Xと同じ二段構え。スクロールしていれば先頭へ戻るだけにして、すでに先頭に居るときに押されたら新着を取りに行く
+const REFRESH_INDICATOR_MIN_DURATION = 500;
+const REFRESH_HOTKEY_SELECTOR = '[data-juice-refresh-hotkey]';
+// 「.」キーが有効なタイムライン同士で、どれが反応するかを決めるための目印(有効なときだけルート要素のdata属性に出す)
+const refreshHotkeyId = randomId();
+const refreshing = ref(false);
+// 新着を取りに行っている途中でタイムラインが片付けられたら(別のタイムラインに切り替えたときなど)、戻ってきた結果は使わない
+let refreshHotkeyDisposed = false;
+onUnmounted(() => {
+	refreshHotkeyDisposed = true;
+});
+// ストリーミングが切れていた間のノートは、つながり直しても届かない。つながり直したあとに新しいノートが1つでも出ていると、
+// それより新しいものだけを取りに行っても、間が抜けたままになってしまう
+let mayHaveMissedNotes = false;
+
+/** ポーリングなどで新着の取得がすでに走っていれば、それが終わるまで待つ */
+function untilFetchedNewer(): Promise<void> {
+	return new Promise<void>((resolve) => {
+		if (!paginator.fetchingNewer.value) {
+			resolve();
+			return;
+		}
+
+		const stop = watch(paginator.fetchingNewer, (fetching) => {
+			if (fetching) return;
+			stop();
+			resolve();
+		});
+	});
+}
+
+async function refreshByHotkey() {
+	if (paginator.fetching.value) return;
+
+	// 空・エラー表示中は「これより新しいもの」の基準になるノートが無いので、丸ごと読み込み直す
+	if (rootEl.value == null || paginator.items.value.length === 0) {
+		if (refreshing.value) return;
+		await reloadTimeline();
+		return;
+	}
+
+	// 先頭へ戻るのは、新着を取りに行っている間でも受け付ける
+	if (!isHeadVisible(rootEl.value)) {
+		// 溜まっていた新着は、先頭に着いた時点でonScrollContainerScrollが出してくれる
+		scrollToTop(rootEl.value, { behavior: 'instant' });
+		return;
+	}
+
+	if (refreshing.value) return;
+
+	// 切れている間は、新しいノートがひとりでに出ることはないので、いつもどおり続きを取りに行けば間は抜けない
+	// (丸ごと読み込み直すと、オフラインのときに、出ていたノートまで消えてしまう)。つながり直してから押されたときに読み込み直す
+	if (mayHaveMissedNotes && stream?.state === 'connected') {
+		mayHaveMissedNotes = false;
+		await reloadTimeline();
+		return;
+	}
+
+	refreshing.value = true;
+	const startedAt = Date.now();
+
+	try {
+		// すでに走っている取得と同じものを二重に受け取らないよう、先にそれを終わらせて出しておく
+		await untilFetchedNewer();
+		// 待っている間に片付けられた・丸ごとの読み込み直しが始まっていたら、ここでやめる(読み込み直しはそちらに任せる)
+		if (refreshHotkeyDisposed || paginator.fetching.value) return;
+		// 待っている間にスクロールされていたら出さない(キューに置いたまま「新しいノート」ボタンに任せる)
+		if (isTop()) paginator.releaseQueue();
+
+		// 何件あったかを見てから出したいので、いったんキューで受ける
+		await paginator.fetchNewer({ toQueue: true });
+		if (refreshHotkeyDisposed) return;
+		// 取りに行っている間にストリーミングで届いたノートは、取得したものより新しい。それがキューに入っていても、先に出ていても、
+		// 新しい順に出るようにしておく(スクロールされていて、あとで出すことになったときも)
+		paginator.sortQueue();
+
+		// 取りに行っている間にスクロールされていたら何もせず、キューに置いたまま「新しいノート」ボタンに任せる
+		if (isTop()) {
+			if (paginator.queuedAheadItemsCount.value >= SECOND_FETCH_LIMIT) {
+				// 1回で取り切れないほど間が空いていた場合、続きから出しても最新には追いつかないので丸ごと読み込み直す
+				refreshing.value = false;
+				await reloadTimeline();
+				return;
+			}
+
+			paginator.releaseQueue();
+		}
+
+		// 新着が無いと画面が何も変わらないので、押したことが伝わる程度には表示を残す
+		const rest = REFRESH_INDICATOR_MIN_DURATION - (Date.now() - startedAt);
+		if (rest > 0) await new Promise<void>(resolve => window.setTimeout(resolve, rest));
+	} finally {
+		refreshing.value = false;
+	}
+}
+
+/**
+ * そのタイムラインが載っているページに、いま画面で見えている所があるか。
+ * ウィンドウやダイアログ、重ねて表示されたページの裏に回っているとき、KeepAliveの中で画面に出ないまま作られたときはfalse
+ */
+function isPageVisible(host: HTMLElement): boolean {
+	const page = getScrollContainer(host) ?? host;
+	const rect = page.getBoundingClientRect();
+	const left = Math.max(rect.left, 0);
+	const top = Math.max(rect.top, 0);
+	const width = Math.min(rect.right, window.innerWidth) - left;
+	const height = Math.min(rect.bottom, window.innerHeight) - top;
+	if (width < 1 || height < 1) return false;
+
+	// 小さいもの(マスコットなど)が1か所に重なっているだけで「隠れている」としないよう、何か所か見る
+	for (const fx of [0.5, 0.25, 0.75]) {
+		for (const fy of [0.5, 0.25, 0.75]) {
+			const front = window.document.elementFromPoint(left + (width * fx), top + (height * fy));
+			if (front != null && page.contains(front)) return true;
+		}
+	}
+
+	return false;
+}
+
+/** 「.」キーに反応するのが自分かどうか */
+function isRefreshHotkeyTarget(): boolean {
+	const visible = Array.from(window.document.querySelectorAll<HTMLElement>(REFRESH_HOTKEY_SELECTOR)).filter(isPageVisible);
+	// いくつも見えているとき(ウィンドウでもタイムラインを開いているときなど)は、マウスが乗っているものを優先して1つに絞る
+	const hovered = visible.filter(host => (getScrollContainer(host) ?? host).matches(':hover'));
+	const target = (hovered.length > 0 ? hovered : visible).at(-1);
+	return target != null && target.dataset.juiceRefreshHotkey === refreshHotkeyId;
+}
+
+if (props.refreshHotkey) {
+	const onKeydown = makeHotkey({
+		// 「.」をShiftつきで打つ配列(AZERTYなど)もあるのでshift+.も受ける
+		'.|shift+.': {
+			// 先頭へ戻った直後の2回目もすぐ拾えるよう、makeHotkey側の連続入力の抑止(500ms)は使わず、押しっぱなしだけ自前で弾く
+			allowRepeat: true,
+			callback: (ev) => {
+				if (ev.repeat || !isRefreshHotkeyTarget()) return;
+				refreshByHotkey();
+			},
+		},
+	});
+
+	// ページはKeepAliveで保持されるので、裏に回っている間は外しておく
+	const listen = () => window.document.addEventListener('keydown', onKeydown, { passive: false });
+	const unlisten = () => window.document.removeEventListener('keydown', onKeydown);
+
+	onMounted(listen);
+	onActivated(listen);
+	onDeactivated(unlisten);
+	onUnmounted(unlisten);
+
+	const onStreamDisconnected = () => {
+		mayHaveMissedNotes = true;
+	};
+	stream?.on('_disconnected_', onStreamDisconnected);
+	onUnmounted(() => {
+		stream?.off('_disconnected_', onStreamDisconnected);
+	});
+}
+//#endregion
+
 defineExpose({
 	reloadTimeline,
 });
@@ -616,6 +798,54 @@ defineExpose({
 	&:active {
 		background: hsl(from var(--MI_THEME-accent) h s calc(l - 5));
 	}
+}
+
+// JUICE: 「.」キーで新着を取りに行っている間の表示。枠自体は高さ0にして、中身だけをノートの上に重ねる
+.refreshing {
+	position: sticky;
+	top: var(--MI-stickyTop, 0px);
+	z-index: 1000;
+	height: 0;
+	pointer-events: none;
+}
+
+.refreshingBody {
+	position: absolute;
+	top: 12px;
+	left: 0;
+	right: 0;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	box-sizing: border-box;
+	width: 36px;
+	height: 36px;
+	margin: 0 auto;
+	border: solid 0.5px var(--MI_THEME-divider);
+	border-radius: 999px;
+	background: var(--MI_THEME-popup);
+	box-shadow: 0 2px 10px var(--MI_THEME-shadow);
+	font-size: 18px;
+	line-height: 1;
+}
+
+// JUICE: 読み上げ専用(見た目には出さない)
+.refreshingStatus {
+	position: absolute;
+	clip: rect(0, 0, 0, 0);
+	pointer-events: none;
+}
+
+// JUICE: 「.」キーの表示の出入り
+.transition_refreshing_enterActive,
+.transition_refreshing_leaveActive {
+	transition: opacity 0.15s ease, transform 0.15s ease;
+}
+
+.transition_refreshing_enterFrom,
+.transition_refreshing_leaveTo {
+	opacity: 0;
+	transform: translateY(-8px);
 }
 
 .date {

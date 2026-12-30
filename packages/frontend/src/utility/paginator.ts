@@ -11,7 +11,8 @@ import { misskeyApi } from '@/utility/misskey-api.js';
 const MAX_ITEMS = 30;
 const MAX_QUEUE_ITEMS = 100;
 const FIRST_FETCH_LIMIT = 15;
-const SECOND_FETCH_LIMIT = 30;
+// JUICE: fetchNewer()の1回分で取り切れたかどうかを呼び出し側(MkStreamingNotesTimelineの「.」キー更新)で判定するためexportする
+export const SECOND_FETCH_LIMIT = 30;
 
 export type MisskeyEntity = {
 	id: string;
@@ -66,6 +67,7 @@ export interface IPaginator<T = unknown, _T = T & MisskeyEntity> {
 	prepend(item: _T): void;
 	enqueue(item: _T): void;
 	releaseQueue(): void;
+	sortQueue(): void;
 	removeItem(id: string): void;
 	updateItem(id: string, updater: (item: _T) => _T): void;
 }
@@ -108,6 +110,7 @@ export class Paginator<
 	private searchParamName: keyof E['req'] | 'search';
 	private canFetchDetection: 'safe' | 'limit' | null = null;
 	private aheadQueue: T[] = [];
+	private isQueueSorted = false; // JUICE: sortQueue()で並べ直したキューかどうか
 	private useShallowRef: SRef;
 	private generation = 0;
 
@@ -176,6 +179,7 @@ export class Paginator<
 		this.prepend = this.prepend.bind(this);
 		this.enqueue = this.enqueue.bind(this);
 		this.releaseQueue = this.releaseQueue.bind(this);
+		this.sortQueue = this.sortQueue.bind(this);
 		this.removeItem = this.removeItem.bind(this);
 		this.updateItem = this.updateItem.bind(this);
 	}
@@ -197,6 +201,7 @@ export class Paginator<
 		const generation = ++this.generation;
 		this.items.value = [];
 		this.aheadQueue = [];
+		this.isQueueSorted = false; // JUICE
 		this.queuedAheadItemsCount.value = 0;
 		this.fetching.value = true;
 		this.fetchingOlder.value = false;
@@ -384,7 +389,9 @@ export class Paginator<
 
 	public unshiftItems(newItems: T[], trim = true): void {
 		if (newItems.length === 0) return; // これやらないと余計なre-renderが走る
-		this.items.value.unshift(...newItems.filter(x => !this.items.value.some(y => y.id === x.id))); // ストリーミングやポーリングのタイミングによっては重複することがあるため
+		// ストリーミングやポーリングのタイミングによっては重複することがあるため
+		// JUICE: newItemsの中での重複も落とす(取得とストリーミングが重なると、キューに同じものが二重に入ることがあるため)
+		this.items.value.unshift(...newItems.filter((x, i) => !this.items.value.some(y => y.id === x.id) && newItems.findIndex(y => y.id === x.id) === i));
 		if (trim) this.trim(true);
 		if (this.useShallowRef) triggerRef(this.items);
 	}
@@ -412,9 +419,39 @@ export class Paginator<
 
 	public releaseQueue(): void {
 		if (this.aheadQueue.length === 0) return; // これやらないと余計なre-renderが走る
-		this.unshiftItems(this.aheadQueue);
+		if (this.isQueueSorted) { // JUICE
+			this.insertQueueInOrder();
+		} else {
+			this.unshiftItems(this.aheadQueue);
+		}
 		this.aheadQueue = [];
+		this.isQueueSorted = false; // JUICE
 		this.queuedAheadItemsCount.value = 0;
+	}
+
+	// JUICE: キューを新しい順(idの大きい順)に並べ直して、次に出すときは、すでに出ているものと合わせて新しい順になるようにする
+	// (MkStreamingNotesTimelineの「.」キー更新で使う)。
+	// 取得している間にストリーミングで届いたノートは、取得したものより新しい。それがキューに入っていても、先に出ていても、
+	// ふつうに出すと、取得したもの(それより古い)が上に来てしまうため
+	public sortQueue(): void {
+		this.aheadQueue.sort((a, b) => a.id < b.id ? 1 : a.id > b.id ? -1 : 0);
+		this.isQueueSorted = this.aheadQueue.length > 0;
+	}
+
+	// JUICE: キューのものを、すでに出ているもののうち、それより新しいものの下に入れる。新しいものが無ければ、いちばん上に出す
+	private insertQueueInOrder(): void {
+		// 並べ直したあとでキューに入ったものもあるので、もう一度並べる
+		this.sortQueue();
+		const items = this.items.value;
+		const newItems = this.aheadQueue.filter((x, i) => !items.some(y => y.id === x.id) && this.aheadQueue.findIndex(y => y.id === x.id) === i);
+		if (newItems.length === 0) return;
+
+		for (const item of newItems) {
+			// 遅れて届いた古いノートが上に出ていることがあるので、上から順にではなく、いちばん下にある「これより新しいもの」を探す
+			items.splice(items.findLastIndex(x => x.id > item.id) + 1, 0, item);
+		}
+		this.trim(false);
+		if (this.useShallowRef) triggerRef(this.items);
 	}
 
 	public removeItem(id: string): void {
