@@ -202,6 +202,12 @@ export class NoteEntityService implements OnModuleInit {
 		packedNote.text = null;
 		packedNote.poll = undefined;
 		packedNote.cw = null;
+		// JUICE: 本文のほかに、内容に当たる情報も渡さない
+		// (メンションした人・指名の宛先の人、ハッシュタグ、本文の絵文字、リアクションした人)
+		packedNote.mentions = undefined;
+		packedNote.tags = undefined;
+		packedNote.emojis = undefined;
+		packedNote.reactionAndUserPairCache = undefined;
 		packedNote.isHidden = true;
 		// TODO: hiddenReason みたいなのを提供しても良さそう
 	}
