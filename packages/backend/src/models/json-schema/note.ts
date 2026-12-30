@@ -94,6 +94,11 @@ export const packedNoteSchema = {
 				format: 'id',
 			},
 		},
+		// JUICE: 「相互のみ」で投稿した指名のノートのときだけtrue(それ以外は付けない)
+		isMutualOnly: {
+			type: 'boolean',
+			optional: true, nullable: false,
+		},
 		fileIds: {
 			type: 'array',
 			optional: true, nullable: false,

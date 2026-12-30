@@ -162,7 +162,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 							PixelFed
 							<template #suffix>GitHub</template>
 						</FormLink>
-						<!-- JUICE: 投稿の編集(ActivityPubのUpdate)の受け取りは、この2つの形式・振る舞いに合わせたので横に並べる -->
+						<!-- JUICE: 投稿の編集(ActivityPubのUpdate)の受け取りは、この2つの形式・振る舞いに合わせたので横に並べる。
+						公開範囲の「相互のみ」(投稿した時点の相互フォローの人を宛先にする)も、Fedibirdの作りを参考にした -->
 						<div :class="$style.inspiredPair">
 							<FormLink to="https://github.com/mastodon/mastodon" external>
 								<template #icon><i class="ti ti-bulb"></i></template>

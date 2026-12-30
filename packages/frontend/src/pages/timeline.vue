@@ -14,6 +14,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<div v-if="prefer.r.showFixedWebSearch.value" :class="$style.webSearch" class="_panel">
 			<MkGoogle q=""/>
 		</div>
+		<!-- JUICE: 「.」キーでの更新(スクロール中は先頭へ戻るだけ、先頭で押すと新着を読み込む)を有効にしている(refreshHotkey) -->
 		<MkStreamingNotesTimeline
 			ref="tlComponent"
 			:key="src + withRenotes + effectiveWithReplies + effectiveOnlyFiles + withSensitive + localOnly + onlyNovel + onlyPublic + relayTimelineFilter.join(',') + mediaTimelineSrc + ($i ? $i.filteredLanguages.join(',') + $i.excludeOwnNotesFromLanguageFilter : '')"
@@ -30,6 +31,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			:onlyPublic="(src === 'home' || src === 'social') && onlyPublic"
 			:pixelfedMode="src === 'media'"
 			:sound="true"
+			:refreshHotkey="true"
 		/>
 	</div>
 </PageWithHeader>

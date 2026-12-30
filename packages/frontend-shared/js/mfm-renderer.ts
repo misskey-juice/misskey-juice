@@ -484,6 +484,9 @@ export function createMfmRenderer<P extends MfmBaseProps = MfmBaseProps>(config:
 					if (props.author?.host == null) {
 						return [h(CustomEmoji, {
 							name: token.props.name,
+							// JUICE: ローカルの人のemojisはサーバーから空で届くので、ふだんは何も変わらない。
+							// 絵文字申請のプレビューで、まだ登録されていない画像を名前の横に出すときに使う
+							url: props.emojiUrls?.[token.props.name],
 							normal: props.plain,
 							host: null,
 							useOriginalSize: scale >= 2.5,

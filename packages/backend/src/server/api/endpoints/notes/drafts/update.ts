@@ -202,6 +202,8 @@ export const paramDef = {
 		hideFromMediaTimeline: { type: 'boolean' },
 		// JUICE: 「小説」フラグ
 		isNovel: { type: 'boolean' },
+		// JUICE: 「相互のみ」。相互フォローの人は、投稿するときに決める
+		isMutualOnly: { type: 'boolean' },
 		reactionAcceptance: { type: 'string', nullable: true, enum: [null, 'likeOnly', 'likeOnlyForRemote', 'nonSensitiveOnly', 'nonSensitiveOnlyForLocalLikeOnlyForRemote'] },
 		replyId: { type: 'string', format: 'misskey:id', nullable: true },
 		renoteId: { type: 'string', format: 'misskey:id', nullable: true },
@@ -252,6 +254,10 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 		private noteDraftEntityService: NoteDraftEntityService,
 	) {
 		super(meta, paramDef, async (ps, me) => {
+			// JUICE: 「相互のみ」を知らないクライアントが公開範囲や宛先を書き換えたときは、「相互のみ」を外す
+			// (外さないと、宛先を選び直したつもりの下書きが、相互フォローの人みんなに届いてしまう)
+			const isMutualOnly = ps.isMutualOnly ?? ((ps.visibility !== undefined || ps.visibleUserIds !== undefined) ? false : undefined);
+
 			const draft = await this.noteDraftService.update(me, ps.draftId, {
 				fileIds: ps.fileIds,
 				pollChoices: ps.poll?.choices,
@@ -267,6 +273,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 				isAIGenerated: ps.isAIGenerated,
 				hideFromMediaTimeline: ps.hideFromMediaTimeline,
 				isNovel: ps.isNovel,
+				isMutualOnly,
 				reactionAcceptance: ps.reactionAcceptance,
 				visibility: ps.visibility,
 				visibleUserIds: ps.visibleUserIds,

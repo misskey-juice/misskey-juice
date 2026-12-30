@@ -33,9 +33,11 @@ SPDX-License-Identifier: AGPL-3.0-only
 		</MkA>
 		<!-- JUICE: リモートで編集された投稿 -->
 		<span v-if="editedAt != null" v-tooltip="`${i18n.ts.edited}: ${dateString(editedAt)}`" style="margin-left: 0.5em;" :aria-label="`${i18n.ts.edited}: ${dateString(editedAt)}`" role="img"><i class="ti ti-pencil"></i></span>
-		<span v-if="note.visibility !== 'public'" style="margin-left: 0.5em;" :title="i18n.ts._visibility[note.visibility]">
+		<span v-if="note.visibility !== 'public'" style="margin-left: 0.5em;" :title="note.visibility === 'specified' && note.isMutualOnly ? i18n.ts._visibility.mutual : i18n.ts._visibility[note.visibility]">
 			<i v-if="note.visibility === 'home'" class="ti ti-home"></i>
 			<i v-else-if="note.visibility === 'followers'" class="ti ti-lock"></i>
+			<!-- JUICE: 相互のみ -->
+			<i v-else-if="note.visibility === 'specified' && note.isMutualOnly" class="ti ti-friends"></i>
 			<i v-else-if="note.visibility === 'specified'" ref="specified" class="ti ti-mail"></i>
 		</span>
 		<span v-if="note.localOnly" style="margin-left: 0.5em;" :title="i18n.ts._visibility['disableFederation']"><i class="ti ti-rocket-off"></i></span>

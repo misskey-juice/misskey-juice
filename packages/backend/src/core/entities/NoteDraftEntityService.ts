@@ -116,6 +116,7 @@ export class NoteDraftEntityService implements OnModuleInit {
 			isAIGenerated: noteDraft.isAIGenerated,
 			hideFromMediaTimeline: noteDraft.hideFromMediaTimeline, // JUICE
 			isNovel: noteDraft.isNovel, // JUICE
+			isMutualOnly: noteDraft.isMutualOnly, // JUICE
 			reactionAcceptance: noteDraft.reactionAcceptance,
 			visibleUserIds: noteDraft.visibleUserIds,
 			hashtag: noteDraft.hashtag,

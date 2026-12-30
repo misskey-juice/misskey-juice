@@ -87,6 +87,7 @@ function generateDummyNote(override?: Partial<MiNote>): MiNote {
 		isAIGenerated: false,
 		hideFromMediaTimeline: false,
 		isNovel: false,
+		isMutualOnly: false,
 		updatedAt: null,
 		reactionAcceptance: 'likeOnly',
 		renoteCount: 10,

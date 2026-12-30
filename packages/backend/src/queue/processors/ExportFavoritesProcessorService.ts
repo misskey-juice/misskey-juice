@@ -18,6 +18,7 @@ import { IdService } from '@/core/IdService.js';
 import { NotificationService } from '@/core/NotificationService.js';
 import { QueryService } from '@/core/QueryService.js';
 import { shouldHideNoteByTime } from '@/misc/should-hide-note-by-time.js';
+import { visibleUserIdsForViewer } from '@/misc/mutual-only.js';
 import { QueueLoggerService } from '../QueueLoggerService.js';
 import type * as Bull from 'bullmq';
 import type { DbJobDataWithUser } from '../types.js';
@@ -117,7 +118,7 @@ export class ExportFavoritesProcessorService {
 					if (favorite.note.hasPoll) {
 						poll = await this.pollsRepository.findOneByOrFail({ noteId: favorite.note.id });
 					}
-					const content = JSON.stringify(this.serialize(favorite, poll));
+					const content = JSON.stringify(this.serialize(favorite, poll, user.id));
 					const isFirst = exportedFavoritesCount === 0;
 					await write(isFirst ? content : ',\n' + content);
 					exportedFavoritesCount++;
@@ -145,7 +146,7 @@ export class ExportFavoritesProcessorService {
 		}
 	}
 
-	private serialize(favorite: MiNoteFavorite & { note: MiNote & { user: MiUser } }, poll: MiPoll | null = null): Record<string, unknown> {
+	private serialize(favorite: MiNoteFavorite & { note: MiNote & { user: MiUser } }, poll: MiPoll | null = null, exporterId: MiUser['id'] | null = null): Record<string, unknown> {
 		return {
 			id: favorite.id,
 			createdAt: this.idService.parse(favorite.id).date.toISOString(),
@@ -159,7 +160,8 @@ export class ExportFavoritesProcessorService {
 				poll: poll,
 				cw: favorite.note.cw,
 				visibility: favorite.note.visibility,
-				visibleUserIds: favorite.note.visibleUserIds,
+				// JUICE: 「相互のみ」の宛先の一覧は入れない(エクスポートする人自身が宛先に入っているかどうかだけ)
+				visibleUserIds: visibleUserIdsForViewer(favorite.note, exporterId),
 				localOnly: favorite.note.localOnly,
 				reactionAcceptance: favorite.note.reactionAcceptance,
 				uri: favorite.note.uri,

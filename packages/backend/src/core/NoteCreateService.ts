@@ -42,6 +42,8 @@ import { NoteEntityService } from '@/core/entities/NoteEntityService.js';
 import { UserEntityService } from '@/core/entities/UserEntityService.js';
 import { ApRendererService } from '@/core/activitypub/ApRendererService.js';
 import { ApDeliverManagerService } from '@/core/activitypub/ApDeliverManagerService.js';
+import { addressMutualOnlyNote, mutualOnlyCopyUri } from '@/core/activitypub/misc/mutual-only-delivery.js';
+import { getApId } from '@/core/activitypub/type.js';
 import { RemoteUserResolveService } from '@/core/RemoteUserResolveService.js';
 import { bindThis } from '@/decorators.js';
 import { DB_MAX_NOTE_TEXT_LENGTH } from '@/const.js';
@@ -63,6 +65,7 @@ import { CacheService } from '@/core/CacheService.js';
 import { isQuote, isRenote } from '@/misc/is-renote.js';
 import { containsMarkdownStyleMfm, containsFnStyleMfm } from '@/misc/juice-contains-decorative-mfm.js';
 import { extractUrlsForKeyWordCheck } from '@/misc/extract-urls-for-keyword-check.js';
+import { limitMutualOnlyRecipients } from '@/misc/mutual-only.js';
 
 type NotificationType = 'reply' | 'renote' | 'quote' | 'mention';
 
@@ -173,6 +176,9 @@ type MinimumUser = {
 	uri: MiUser['uri'];
 };
 
+// JUICE: 「相互のみ」で届けられる相互フォローの人の上限。これより多いと、1つの投稿の届け先が多くなりすぎるので投稿させない
+export const MUTUAL_ONLY_MAX_RECIPIENTS = 1000;
+
 type Option = {
 	createdAt?: Date | null;
 	name?: string | null;
@@ -194,6 +200,9 @@ type Option = {
 	lang?: string | null;
 	visibility?: string;
 	visibleUsers?: MinimumUser[] | null;
+	// JUICE: 「相互のみ」。visibilityはspecifiedで、visibleUsersに相互フォローの人が入っている。
+	// 宛先の人はメンションにしない(通知しない・メンションの数にも数えない)
+	isMutualOnly?: boolean | null;
 	channel?: MiChannel | null;
 	apMentions?: MinimumUser[] | null;
 	apMentionRawCount?: number | null;
@@ -306,6 +315,8 @@ export class NoteCreateService implements OnApplicationShutdown {
 		lang?: string | null;
 		visibility: string;
 		visibleUserIds: MiUser['id'][];
+		// JUICE: trueなら、visibilityとvisibleUserIdsは使わず、今の相互フォローの人に向けた指名のノートにする
+		isMutualOnly?: boolean;
 		channelId: MiChannel['id'] | null;
 		localOnly: boolean;
 		isAIGenerated: boolean;
@@ -317,10 +328,6 @@ export class NoteCreateService implements OnApplicationShutdown {
 		apHashtags?: string[] | null;
 		apEmojis?: string[] | null;
 	}): Promise<MiNote> {
-		const visibleUsers = data.visibleUserIds.length > 0 ? await this.usersRepository.findBy({
-			id: In(data.visibleUserIds),
-		}) : [];
-
 		let files: MiDriveFile[] = [];
 		if (data.fileIds.length > 0) {
 			files = await this.driveFilesRepository.createQueryBuilder('file')
@@ -404,7 +411,7 @@ export class NoteCreateService implements OnApplicationShutdown {
 				throw new IdentifiableError('f089e4e2-c0e7-4f60-8a23-e5a6bf786b36', 'Cannot reply to pure renote');
 			} else if (!(await this.noteEntityService.isVisibleForMe(reply, user.id))) {
 				throw new IdentifiableError('11cd37b3-a411-4f77-8633-c580ce6a8dce', 'No such reply target');
-			} else if (reply.visibility === 'specified' && data.visibility !== 'specified') {
+			} else if (reply.visibility === 'specified' && data.visibility !== 'specified' && data.isMutualOnly !== true) { // JUICE: 「相互のみ」は、visibilityの指定によらず指名のノートになる
 				throw new IdentifiableError('ced780a1-2012-4caf-bc7e-a95a291294cb', 'Cannot reply to specified note with different visibility');
 			}
 
@@ -439,6 +446,16 @@ export class NoteCreateService implements OnApplicationShutdown {
 			}
 		}
 
+		// JUICE: 「相互のみ」は、投稿するこの時点で相互フォローの人を宛先にする。
+		// チャンネルの投稿は公開なので使わない。返信は、指定によらず返信先と同じチャンネル(返信先がチャンネルの外なら外)に
+		// 入るので(create() を参照)、返信先で判断する
+		const isMutualOnly = data.isMutualOnly === true && (reply != null ? reply.channelId : data.channelId) == null;
+		const visibleUsers = isMutualOnly
+			? await this.fetchMutualUsers(user.id)
+			: data.visibleUserIds.length > 0 ? await this.usersRepository.findBy({
+				id: In(data.visibleUserIds),
+			}) : [];
+
 		return this.create(user, {
 			createdAt: data.createdAt,
 			files: files,
@@ -453,13 +470,29 @@ export class NoteCreateService implements OnApplicationShutdown {
 			hideFromMediaTimeline: data.hideFromMediaTimeline,
 			isNovel: data.isNovel,
 			reactionAcceptance: data.reactionAcceptance,
-			visibility: data.visibility,
+			visibility: isMutualOnly ? 'specified' : data.visibility,
 			visibleUsers,
+			isMutualOnly,
 			channel,
 			apMentions: data.apMentions,
 			apHashtags: data.apHashtags,
 			apEmojis: data.apEmojis,
 		});
+	}
+
+	// JUICE: 今、相互フォローしている人(凍結されている人は除く)
+	@bindThis
+	private async fetchMutualUsers(userId: MiUser['id']): Promise<MiUser[]> {
+		const users = await this.usersRepository.createQueryBuilder('user')
+			.where('user.id IN (SELECT "followeeId" FROM "following" WHERE "followerId" = :userId)', { userId })
+			.andWhere('user.id IN (SELECT "followerId" FROM "following" WHERE "followeeId" = :userId)', { userId })
+			.andWhere('user.isSuspended = false')
+			.limit(MUTUAL_ONLY_MAX_RECIPIENTS + 1)
+			.getMany();
+		if (users.length > MUTUAL_ONLY_MAX_RECIPIENTS) {
+			throw new IdentifiableError('d6128344-fe25-4224-bd99-108afe5f77c6', 'Too many mutual followers to post a mutual-only note');
+		}
+		return users;
 	}
 
 	@bindThis
@@ -496,6 +529,7 @@ export class NoteCreateService implements OnApplicationShutdown {
 		if (data.localOnly == null) data.localOnly = false;
 		if (data.channel != null) data.visibility = 'public';
 		if (data.channel != null) data.visibleUsers = [];
+		if (data.visibility !== 'specified') data.isMutualOnly = false;
 		// JUICE: 連合用のハッシュタグを設定したチャンネルでは、投稿した人が選んだ通りにする(連合なしを選べる)
 		if (data.channel != null && data.channel.federationTag == null) data.localOnly = true;
 
@@ -704,7 +738,19 @@ export class NoteCreateService implements OnApplicationShutdown {
 			mentionedUsers.push(await this.usersRepository.findOneByOrFail({ id: data.reply!.userId }));
 		}
 
-		if (data.visibility === 'specified') {
+		// JUICE: 「相互のみ」の宛先(相互フォローの人)は、メンションにしない。
+		// 逆に、本文でメンションした人と返信先の人は、相互フォローでなくても宛先に入れる(フォロワー限定のノートと同じく、読めるようにする)。
+		// 投稿した本人は入れない(入れると、本人のホームタイムラインに残らない。pushToTl を参照)
+		if (data.isMutualOnly) {
+			if (data.visibleUsers == null) throw new Error('invalid param');
+			for (const u of mentionedUsers) {
+				if (u.id !== user.id && !data.visibleUsers.some(x => x.id === u.id)) {
+					data.visibleUsers.push(u);
+				}
+			}
+		}
+
+		if (data.visibility === 'specified' && !data.isMutualOnly) {
 			if (data.visibleUsers == null) throw new Error('invalid param');
 
 			for (const u of data.visibleUsers) {
@@ -765,6 +811,7 @@ export class NoteCreateService implements OnApplicationShutdown {
 					? data.visibleUsers.map(u => u.id)
 					: []
 				: [],
+			isMutualOnly: data.visibility === 'specified' && data.isMutualOnly === true,
 
 			attachedFileTypes: data.files ? data.files.map(file => file.type) : [],
 
@@ -949,7 +996,8 @@ export class NoteCreateService implements OnApplicationShutdown {
 				}
 			});
 
-			this.webhookService.enqueueUserWebhook(user.id, 'note', { note: noteObj });
+			// JUICE: noteObj には「相互のみ」の宛先の一覧が入ったままなので(返信先に入っているものも)、Webhookに渡す前に絞る
+			this.webhookService.enqueueUserWebhook(user.id, 'note', { note: limitMutualOnlyRecipients(noteObj, user.id) });
 
 			const nm = new NotificationManager(this.mutingsRepository, this.notificationService, this.followingsRepository, user, note);
 
@@ -1004,6 +1052,16 @@ export class NoteCreateService implements OnApplicationShutdown {
 			//#region AP deliver
 			if (!data.localOnly && this.userEntityService.isLocalUser(user)) {
 				(async () => {
+					// JUICE: 指名(「相互のみ」を含む)の、中身のないRenoteは連合できない(Announceにできない)ので、配送しない
+					// (配送しようとすると renderAnnounce が例外を出す)
+					if (note.visibility === 'specified' && this.isRenote(data) && !this.isQuote(data)) return;
+
+					// JUICE: 「相互のみ」は、宛先の人がいるサーバーごとに分けて配送する
+					if (note.isMutualOnly) {
+						await this.deliverMutualOnlyNote(user, note);
+						return;
+					}
+
 					const noteActivity = await this.renderNoteOrRenoteActivity(data, note);
 					const dm = this.apDeliverManagerService.createDeliverManager(user, noteActivity);
 
@@ -1142,6 +1200,20 @@ export class NoteCreateService implements OnApplicationShutdown {
 			: this.apRendererService.renderCreate(await this.apRendererService.renderNote(note, false), note);
 
 		return this.apRendererService.addContext(content);
+	}
+
+	// JUICE: 「相互のみ」のノートを、ほかのサーバーに配送する。
+	// 宛先(相互フォローの人)はメンションにしていないので、ノートの宛先(to)には入っていない。届け先のサーバーごとに、そこにいる人だけを書いて送る
+	@bindThis
+	private async deliverMutualOnlyNote(user: { id: MiUser['id']; host: null; }, note: MiNote): Promise<void> {
+		const apNote = await this.apRendererService.renderNote(note, false);
+
+		const delivering = this.apDeliverManagerService.deliverMutualOnly(user, note, copy => {
+			const activity = this.apRendererService.renderCreate(addressMutualOnlyNote(apNote, copy), note);
+			return this.apRendererService.addContext({ ...activity, id: mutualOnlyCopyUri(getApId(activity), copy) });
+		});
+		trackPromise(delivering);
+		await delivering;
 	}
 
 	@bindThis

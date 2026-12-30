@@ -124,6 +124,13 @@ export const meta = {
 			code: 'CONTAINS_TOO_MANY_MENTIONS',
 			id: '4de0363a-3046-481b-9b0f-feff3e211025',
 		},
+
+		// JUICE
+		tooManyMutualFollowers: {
+			message: 'Cannot post a mutual-only note because you have too many mutual followers.',
+			code: 'TOO_MANY_MUTUAL_FOLLOWERS',
+			id: 'ca9f6d42-1546-4fdb-9bd1-c0f4dca5327b',
+		},
 	},
 } as const;
 
@@ -134,6 +141,9 @@ export const paramDef = {
 		visibleUserIds: { type: 'array', uniqueItems: true, items: {
 			type: 'string', format: 'misskey:id',
 		} },
+		// JUICE: 「相互のみ」。trueなら、visibilityとvisibleUserIdsは使わず、今の相互フォローの人(と、本文でメンションした人・返信先を書いた人)
+		// だけに見える指名のノートにする。チャンネルへの投稿と、チャンネルの中のノートへの返信では使わない(公開の投稿になる)
+		isMutualOnly: { type: 'boolean', default: false },
 		cw: { type: 'string', nullable: true, minLength: 1, maxLength: 100 },
 		// JUICE: 未指定ならNoteCreateService側でユーザーの表示言語設定を既定値として使う
 		lang: { type: 'string', nullable: true, minLength: 1, maxLength: 32 },
@@ -253,6 +263,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 					reactionAcceptance: ps.reactionAcceptance,
 					visibility: ps.visibility,
 					visibleUserIds: ps.visibleUserIds ?? [],
+					isMutualOnly: ps.isMutualOnly,
 					channelId: ps.channelId ?? null,
 					apMentions: ps.noExtractMentions ? [] : undefined,
 					apHashtags: ps.noExtractHashtags ? [] : undefined,
@@ -299,6 +310,8 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 						throw new ApiError(meta.errors.cannotCreateAlreadyExpiredPoll);
 					} else if (err.id === 'bfa3905b-25f5-4894-b430-da331a490e4b') {
 						throw new ApiError(meta.errors.noSuchChannel);
+					} else if (err.id === 'd6128344-fe25-4224-bd99-108afe5f77c6') {
+						throw new ApiError(meta.errors.tooManyMutualFollowers);
 					}
 				}
 				throw err;

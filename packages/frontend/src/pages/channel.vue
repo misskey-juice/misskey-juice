@@ -40,7 +40,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<!-- スマホ・タブレットの場合、キーボードが表示されると投稿が見づらくなるので、デスクトップ場合のみ自動でフォーカスを当てる -->
 			<MkPostForm v-if="$i && prefer.r.showFixedPostFormInChannel.value" :channel="channel" class="post-form _panel" fixed :autofocus="deviceKind === 'desktop'"/>
 
-			<MkStreamingNotesTimeline :key="channelId" src="channel" :channel="channelId"/>
+			<!-- JUICE: 「.」キーでの更新(スクロール中は先頭へ戻るだけ、先頭で押すと新着を読み込む)を有効にしている(refreshHotkey) -->
+			<MkStreamingNotesTimeline :key="channelId" src="channel" :channel="channelId" :refreshHotkey="true"/>
 		</div>
 		<div v-else-if="tab === 'featured'">
 			<MkNotesTimeline :paginator="featuredPaginator"/>

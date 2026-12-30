@@ -26,6 +26,7 @@ import type { ReactionService } from '../ReactionService.js';
 import type { UserEntityService } from './UserEntityService.js';
 import type { DriveFileEntityService } from './DriveFileEntityService.js';
 import { isNovelTextFile } from '@/misc/novel-text-file.js';
+import { visibleUserIdsForViewer } from '@/misc/mutual-only.js';
 
 /**
  * renote 先を detail: true で pack する深さの上限
@@ -201,6 +202,12 @@ export class NoteEntityService implements OnModuleInit {
 		packedNote.text = null;
 		packedNote.poll = undefined;
 		packedNote.cw = null;
+		// JUICE: 本文のほかに、内容に当たる情報も渡さない
+		// (メンションした人・指名の宛先の人、ハッシュタグ、本文の絵文字、リアクションした人)
+		packedNote.mentions = undefined;
+		packedNote.tags = undefined;
+		packedNote.emojis = undefined;
+		packedNote.reactionAndUserPairCache = undefined;
 		packedNote.isHidden = true;
 		// TODO: hiddenReason みたいなのを提供しても良さそう
 	}
@@ -456,6 +463,7 @@ export class NoteEntityService implements OnModuleInit {
 			relayId: note.relayId ?? undefined,
 			reactionAcceptance: note.reactionAcceptance,
 			visibleUserIds: note.visibility === 'specified' ? note.visibleUserIds : undefined,
+			isMutualOnly: note.isMutualOnly ? true : undefined, // JUICE
 			renoteCount: note.renoteCount,
 			repliesCount: note.repliesCount,
 			reactionCount: Object.values(reactions).reduce((a, b) => a + b, 0),
@@ -535,6 +543,13 @@ export class NoteEntityService implements OnModuleInit {
 
 		if (!opts.skipHide && (await this.shouldHideNote(packed, meId))) {
 			this.hideNote(packed);
+		}
+
+		// JUICE: 「相互のみ」の宛先の一覧(投稿した人の相互フォローの人)は渡さない。見る人自身が入っているかどうかだけを渡す。
+		// skipHideのとき(ストリーミングに流すとき)は、受け取る人を決めるのに一覧を使うのでそのままにして、
+		// 流す先で見る人ごとに絞る(NoteStreamingHidingService)
+		if (!opts.skipHide && packed.isMutualOnly && packed.visibleUserIds != null) {
+			packed.visibleUserIds = visibleUserIdsForViewer(packed, meId);
 		}
 
 		return packed;

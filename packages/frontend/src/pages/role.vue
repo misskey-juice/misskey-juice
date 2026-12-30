@@ -16,7 +16,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 		</div>
 	</div>
 	<div v-else-if="tab === 'timeline'" class="_spacer" style="--MI_SPACER-w: 700px;">
-		<MkStreamingNotesTimeline v-if="visible" ref="timeline" src="role" :role="props.roleId"/>
+		<!-- JUICE: 「.」キーでの更新(スクロール中は先頭へ戻るだけ、先頭で押すと新着を読み込む)を有効にしている(refreshHotkey) -->
+		<MkStreamingNotesTimeline v-if="visible" ref="timeline" src="role" :role="props.roleId" :refreshHotkey="true"/>
 		<MkResult v-else-if="!visible" type="empty" :text="i18n.ts.nothing"/>
 	</div>
 </PageWithHeader>

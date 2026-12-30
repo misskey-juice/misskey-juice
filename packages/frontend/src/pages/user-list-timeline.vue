@@ -7,11 +7,13 @@ SPDX-License-Identifier: AGPL-3.0-only
 <PageWithHeader :actions="headerActions" :tabs="headerTabs">
 	<div class="_spacer" style="--MI_SPACER-w: 800px;">
 		<div :class="$style.tl">
+			<!-- JUICE: 「.」キーでの更新(スクロール中は先頭へ戻るだけ、先頭で押すと新着を読み込む)を有効にしている(refreshHotkey) -->
 			<MkStreamingNotesTimeline
 				ref="tlEl" :key="listId"
 				src="list"
 				:list="listId"
 				:sound="true"
+				:refreshHotkey="true"
 			/>
 		</div>
 	</div>
