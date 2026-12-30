@@ -4,9 +4,11 @@
  */
 
 import { Inject, Injectable } from '@nestjs/common';
+import { In, IsNull, Not } from 'typeorm';
 import { DI } from '@/di-symbols.js';
 import type { NotesRepository, UsersRepository, PollsRepository, PollVotesRepository, MiUser } from '@/models/_.js';
 import type { MiNote } from '@/models/Note.js';
+import type { MiRemoteUser } from '@/models/User.js';
 import { RelayService } from '@/core/RelayService.js';
 import { IdService } from '@/core/IdService.js';
 import { GlobalEventService } from '@/core/GlobalEventService.js';
@@ -109,9 +111,36 @@ export class PollService {
 				return;
 			}
 
-			const content = this.apRendererService.addContext(this.apRendererService.renderUpdate(await this.apRendererService.renderNote(note, false), user));
+			const apNote = await this.apRendererService.renderNote(note, false);
+			const activity = this.apRendererService.renderUpdate(apNote, user);
+
+			// JUICE: フォロワー限定・指名のノートは、アクティビティの宛先もノートと同じにする
+			if (note.visibility === 'followers' || note.visibility === 'specified') {
+				activity.to = apNote.to;
+				activity.cc = apNote.cc;
+			}
+
+			const content = this.apRendererService.addContext(activity);
+
+			// JUICE: 届け先も、ノートの公開範囲に合わせる
+			// (指名は宛先の人だけ。フォロワーへ送るのは指名以外、リレーへ送るのは公開のノートだけ)
+			if (note.visibility === 'specified') {
+				const userIds = [...new Set([...note.visibleUserIds, ...note.mentions])];
+				const users = userIds.length > 0 ? await this.usersRepository.findBy({ id: In(userIds), host: Not(IsNull()) }) : [];
+				const remoteUsers = users.filter((u): u is MiRemoteUser => this.userEntityService.isRemoteUser(u));
+				if (remoteUsers.length === 0) return;
+
+				const delivering = this.apDeliverManagerService.deliverToUsers(user, content, remoteUsers);
+				trackPromise(delivering);
+				await delivering;
+				return;
+			}
+
 			this.apDeliverManagerService.deliverToFollowers(user, content);
-			this.relayService.deliverToRelays(user, content);
+
+			if (note.visibility === 'public') {
+				this.relayService.deliverToRelays(user, content);
+			}
 		}
 	}
 
