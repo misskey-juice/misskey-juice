@@ -3170,6 +3170,16 @@ export type paths = {
          */
         post: operations['i___juice___update-mute-ai-generated'];
     };
+    '/i/juice/wrapped': {
+        /**
+         * i/juice/wrapped
+         * @description No description provided.
+         *
+         *     **Internal Endpoint**: This endpoint is an API for the misskey mainframe and is not intended for use by third parties.
+         *     **Credential required**: *Yes*
+         */
+        post: operations['i___juice___wrapped'];
+    };
     '/i/move': {
         /**
          * i/move
@@ -12202,6 +12212,7 @@ export interface operations {
                         midiPlayerMaxSize: number;
                         drawRoomMaxRoomMegabytes: number;
                         drawRoomEnabled: boolean;
+                        juiceWrappedEnabled: boolean;
                     };
                 };
             };
@@ -12412,6 +12423,7 @@ export interface operations {
                     midiPlayerMaxSize?: number;
                     drawRoomEnabled?: boolean;
                     drawRoomMaxRoomMegabytes?: number;
+                    juiceWrappedEnabled?: boolean;
                 };
             };
         };
@@ -32092,6 +32104,150 @@ export interface operations {
             };
         };
     };
+    i___juice___wrapped: {
+        requestBody: {
+            content: {
+                'application/json': {
+                    year?: number;
+                    /** @default UTC */
+                    timeZone?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK (with results) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': {
+                        year: number;
+                        isYearOver: boolean;
+                        /** Format: date-time */
+                        aggregatedAt: string;
+                        notes: {
+                            total: number;
+                            originals: number;
+                            replies: number;
+                            quotes: number;
+                            renotes: number;
+                            characters: number;
+                            withFiles: number;
+                            polls: number;
+                            novels: number;
+                        };
+                        days: number[];
+                        hours: number[];
+                        weekdays: number[];
+                        reactionsReceived: {
+                            total: number;
+                            top: {
+                                name: string;
+                                count: number;
+                            }[];
+                            users: {
+                                user: components['schemas']['UserLite'];
+                                count: number;
+                            }[];
+                        };
+                        reactionsGiven: {
+                            total: number;
+                            top: {
+                                name: string;
+                                count: number;
+                            }[];
+                            users: {
+                                user: components['schemas']['UserLite'];
+                                count: number;
+                            }[];
+                        };
+                        repliesReceived: number;
+                        renotesReceived: number;
+                        topNotes: components['schemas']['Note'][];
+                        companions: {
+                            user: components['schemas']['UserLite'];
+                            replies: number;
+                            reactions: number;
+                        }[];
+                        hashtags: {
+                            name: string;
+                            count: number;
+                        }[];
+                        emojis: {
+                            name: string;
+                            count: number;
+                        }[];
+                        channels: {
+                            /** Format: id */
+                            id: string;
+                            name: string;
+                            count: number;
+                        }[];
+                        newFollowers: number;
+                        loginDays: number;
+                        reactionEmojis: {
+                            [key: string]: string;
+                        };
+                    };
+                };
+            };
+            /** @description Client error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description Authentication error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description Forbidden error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description I'm Ai */
+            418: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+        };
+    };
     i___move: {
         requestBody: {
             content: {
@@ -34692,6 +34848,7 @@ export interface operations {
                         midiPlayerMaxSize: number;
                         drawRoomEnabled: boolean;
                         drawRoomMaxRoomMegabytes: number;
+                        juiceWrappedEnabled: boolean;
                         channelFederationTagPrefix: string;
                         followApprovalDefaultLocalSeconds: number;
                         followApprovalDefaultRemoteSeconds: number;

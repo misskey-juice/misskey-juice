@@ -2594,6 +2594,8 @@ declare namespace entities {
         IJuiceUpdateAutoLocalOnlyForMfmRequest,
         IJuiceUpdateEmailLangRequest,
         IJuiceUpdateMuteAiGeneratedRequest,
+        IJuiceWrappedRequest,
+        IJuiceWrappedResponse,
         IMoveRequest,
         IMoveResponse,
         INotificationsRequest,
@@ -3346,6 +3348,12 @@ type IJuiceUpdateEmailLangRequest = operations['i___juice___update-email-lang'][
 
 // @public (undocumented)
 type IJuiceUpdateMuteAiGeneratedRequest = operations['i___juice___update-mute-ai-generated']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type IJuiceWrappedRequest = operations['i___juice___wrapped']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type IJuiceWrappedResponse = operations['i___juice___wrapped']['responses']['200']['content']['application/json'];
 
 // @public (undocumented)
 type IMoveRequest = operations['i___move']['requestBody']['content']['application/json'];

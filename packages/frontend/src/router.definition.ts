@@ -685,6 +685,11 @@ export const ROUTE_DEF = [{
 	component: page(() => import('@/pages/drop-and-fusion.vue')),
 	loginRequired: true,
 }, {
+	// JUICE: 1年のふりかえり(JUICE Wrapped)
+	path: '/juice-wrapped/:year?',
+	component: page(() => import('@/pages/juice-wrapped/index.vue')),
+	loginRequired: true,
+}, {
 	// JUICE: 盆栽を育てるゲーム
 	path: '/bonsai',
 	component: page(() => import('@/pages/bonsai.vue')),

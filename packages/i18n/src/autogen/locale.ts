@@ -9639,6 +9639,14 @@ export interface Locale extends ILocale {
              * 設定のJUICEでオンにすると、画面の上をマスコット(にゃんぷっぷー)が動き回る
              */
             "mascot": string;
+            /**
+             * 公開範囲「相互のみ」(投稿した時点で相互フォローの人だけに公開する。相互フォローなら、ほかのサーバーの人にも届く)
+             */
+            "mutualOnly": string;
+            /**
+             * 1年のふりかえり「JUICE Wrapped」(1年のノートやリアクションを、年末年始にスライドでふりかえる。見られるのは本人だけ。まとめの画像をノートに添えられる)
+             */
+            "juiceWrapped": string;
         };
         /**
          * どういう経路で実装されたか
@@ -9678,6 +9686,336 @@ export interface Locale extends ILocale {
              */
             "additionalDesc": string;
         };
+    };
+    "_juiceWrapped": {
+        /**
+         * {year}年のあなたを、1杯のジュースにしました。
+         */
+        "bannerText": ParameterizedString<"year">;
+        /**
+         * 見る
+         */
+        "open": string;
+        /**
+         * 1年分をしぼっています
+         */
+        "loading": string;
+        /**
+         * {year}年の記録は、まだありません
+         */
+        "empty": ParameterizedString<"year">;
+        /**
+         * ノートを書いたり、リアクションを送ったりすると、ここで1年をふりかえれます。
+         */
+        "emptyDescription": string;
+        /**
+         * この年のJUICE Wrappedはありません
+         */
+        "yearNotAvailable": string;
+        /**
+         * このサーバーでは、JUICE Wrappedを使っていません
+         */
+        "disabled": string;
+        /**
+         * 前へ
+         */
+        "previousSlide": string;
+        /**
+         * 次へ
+         */
+        "nextSlide": string;
+        /**
+         * {total}枚中{n}枚目
+         */
+        "slideNumber": ParameterizedString<"total" | "n">;
+        /**
+         * 1年分をしぼって、
+         * 1杯のジュースにしました。
+         */
+        "coverLead": string;
+        /**
+         * 見られるのは、あなただけです。
+         */
+        "onlyYou": string;
+        /**
+         * はじめる
+         */
+        "start": string;
+        /**
+         * {date}までの集計です。年が終わるまで、まだ変わります。
+         */
+        "inProgress": ParameterizedString<"date">;
+        /**
+         * {year}年に投稿したノート
+         */
+        "notes": ParameterizedString<"year">;
+        /**
+         * ひとりごと
+         */
+        "original": string;
+        /**
+         * 返信
+         */
+        "reply": string;
+        /**
+         * 引用
+         */
+        "quote": string;
+        /**
+         * リノート
+         */
+        "renote": string;
+        /**
+         * ファイルつき
+         */
+        "withFiles": string;
+        /**
+         * アンケート
+         */
+        "polls": string;
+        /**
+         * 小説
+         */
+        "novels": string;
+        /**
+         * 書いた文字は、合わせて{n}文字。
+         */
+        "characters": ParameterizedString<"n">;
+        "_pages": {
+            /**
+             * 400字の原稿用紙なら、{n}枚分です。
+             */
+            "one": ParameterizedString<"n">;
+            /**
+             * 400字の原稿用紙なら、{n}枚分です。
+             */
+            "other": ParameterizedString<"n">;
+        };
+        /**
+         * 投稿した日
+         */
+        "days": string;
+        "_days": {
+            /**
+             * {n}日
+             */
+            "one": ParameterizedString<"n">;
+            /**
+             * {n}日
+             */
+            "other": ParameterizedString<"n">;
+        };
+        /**
+         * {from}〜{to}
+         */
+        "dayRange": ParameterizedString<"from" | "to">;
+        "_notes": {
+            /**
+             * {n}件
+             */
+            "one": ParameterizedString<"n">;
+            /**
+             * {n}件
+             */
+            "other": ParameterizedString<"n">;
+        };
+        /**
+         * いちばん長く続いた
+         */
+        "longestStreak": string;
+        /**
+         * いちばん多かった日
+         */
+        "busiestDay": string;
+        /**
+         * ログインした日
+         */
+        "loginDays": string;
+        /**
+         * いちばんよく現れた時間
+         */
+        "hours": string;
+        /**
+         * もらったリアクション
+         */
+        "reactionsReceived": string;
+        /**
+         * たくさん送ってくれた人
+         */
+        "topSenders": string;
+        /**
+         * 送ったリアクション
+         */
+        "reactionsGiven": string;
+        /**
+         * たくさん送った相手
+         */
+        "topReceivers": string;
+        /**
+         * 反応が多かったノート
+         */
+        "topNotes": string;
+        /**
+         * ノートを開く
+         */
+        "openNote": string;
+        /**
+         * リノートされた回数
+         */
+        "renotesReceived": string;
+        /**
+         * もらった返信
+         */
+        "repliesReceived": string;
+        /**
+         * 新しいフォロワー
+         */
+        "newFollowers": string;
+        /**
+         * よくやりとりした人
+         */
+        "companions": string;
+        /**
+         * 返信 {replies}・リアクション {reactions}
+         */
+        "companionDetail": ParameterizedString<"replies" | "reactions">;
+        /**
+         * よく使ったもの
+         */
+        "favorites": string;
+        /**
+         * あなたの{year}年は
+         */
+        "flavor": ParameterizedString<"year">;
+        "_flavors": {
+            /**
+             * 朝しぼりの{fruit}
+             */
+            "morning": ParameterizedString<"fruit">;
+            /**
+             * 真昼の{fruit}
+             */
+            "noon": ParameterizedString<"fruit">;
+            /**
+             * 夕暮れの{fruit}
+             */
+            "evening": ParameterizedString<"fruit">;
+            /**
+             * 真夜中の{fruit}
+             */
+            "night": ParameterizedString<"fruit">;
+            /**
+             * いつでも{fruit}
+             */
+            "any": ParameterizedString<"fruit">;
+        };
+        "_fruits": {
+            /**
+             * オレンジ
+             */
+            "orange": string;
+            /**
+             * レモン
+             */
+            "lemon": string;
+            /**
+             * グレープ
+             */
+            "grape": string;
+            /**
+             * ストロベリー
+             */
+            "strawberry": string;
+            /**
+             * メロン
+             */
+            "melon": string;
+            /**
+             * ミックスジュース
+             */
+            "mix": string;
+        };
+        "_fruitReasons": {
+            /**
+             * 自分のことばを、いちばん多く書いた1年でした。
+             */
+            "orange": string;
+            /**
+             * 返信や引用で、だれかと話すことが多い1年でした。
+             */
+            "lemon": string;
+            /**
+             * いいと思ったノートを、たくさん広めた1年でした。
+             */
+            "grape": string;
+            /**
+             * リアクションで、たくさん気持ちを届けた1年でした。
+             */
+            "strawberry": string;
+            /**
+             * 画像やファイルをつけたノートが、いちばん多い1年でした。
+             */
+            "melon": string;
+            /**
+             * 書くのも、話すのも、リアクションも、まんべんなく楽しんだ1年でした。
+             */
+            "mix": string;
+        };
+        "_ingredients": {
+            /**
+             * ひとりごと
+             */
+            "write": string;
+            /**
+             * 返信・引用
+             */
+            "talk": string;
+            /**
+             * リノート
+             */
+            "renote": string;
+            /**
+             * リアクション
+             */
+            "react": string;
+            /**
+             * 画像・ファイル
+             */
+            "file": string;
+        };
+        /**
+         * 果汁{n}%
+         */
+        "percent": ParameterizedString<"n">;
+        /**
+         * 自分のことばで
+         * 書いたノートの割合です。
+         */
+        "percentDescription": string;
+        /**
+         * {year}年のまとめ
+         */
+        "summary": ParameterizedString<"year">;
+        /**
+         * ノートに添える
+         */
+        "attachToNote": string;
+        /**
+         * 画像を保存
+         */
+        "saveImage": string;
+        /**
+         * はじめから見る
+         */
+        "restart": string;
+        /**
+         * 画像を作れませんでした
+         */
+        "imageFailed": string;
+        /**
+         * JUICE Wrapped {year}。{flavor}。ノート {notes}、投稿した日 {days}、もらったリアクション {received}、送ったリアクション {given}
+         */
+        "imageAlt": ParameterizedString<"year" | "flavor" | "notes" | "days" | "received" | "given">;
     };
     "_drawRoom": {
         /**
@@ -16527,6 +16865,14 @@ export interface Locale extends ILocale {
          * 添付ファイル付きのノートだけをグリッド表示で集めたタイムラインです。無効にすると、タイムラインの導線が利用できなくなります。
          */
         "mediaTimelineEnabledCaption": string;
+        /**
+         * JUICE Wrappedを有効にする
+         */
+        "juiceWrappedEnabled": string;
+        /**
+         * 1年のノートやリアクションを、本人だけが見られるスライドでふりかえる機能です(12月から見られます)。オフにすると、年末年始のお知らせとメニューも出なくなります。
+         */
+        "juiceWrappedEnabledCaption": string;
         /**
          * 対象範囲
          */

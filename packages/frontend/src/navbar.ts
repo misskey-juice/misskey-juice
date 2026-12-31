@@ -15,6 +15,7 @@ import * as os from '@/os.js';
 import { i18n } from '@/i18n.js';
 import { juicePublicSettingsCache } from '@/cache.js';
 import { unisonReload } from '@/utility/unison-reload.js';
+import { getJuiceWrappedMenuYear, JUICE_WRAPPED_NAME } from '@/utility/juice-wrapped.js';
 
 export const navbarItemDef = reactive<{
 	[key: string]: {
@@ -170,6 +171,14 @@ export const navbarItemDef = reactive<{
 		icon: 'ti ti-palette',
 		show: computed(() => $i != null && (juicePublicSettingsCache.value.value?.drawRoomEnabled ?? true)),
 		to: '/draw',
+		juice: true,
+	},
+	// JUICE: 1年のふりかえり(12月と1月だけ出す。管理者設定で無効にされていれば出さない)
+	juiceWrapped: {
+		title: JUICE_WRAPPED_NAME,
+		icon: 'ti ti-glass-full',
+		show: computed(() => $i != null && getJuiceWrappedMenuYear(new Date()) != null && (juicePublicSettingsCache.value.value?.juiceWrappedEnabled ?? true)),
+		to: '/juice-wrapped',
 		juice: true,
 	},
 	ui: {

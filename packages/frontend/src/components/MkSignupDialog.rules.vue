@@ -109,6 +109,7 @@ const props = withDefaults(defineProps<{
 		microsoftOauthEnabled: false,
 		midiPlayerMaxSize: 500 * 1024,
 		drawRoomEnabled: true,
+		juiceWrappedEnabled: true,
 		drawRoomMaxRoomMegabytes: 256,
 		followApprovalDefaultLocalSeconds: 0,
 		followApprovalDefaultRemoteSeconds: 0,

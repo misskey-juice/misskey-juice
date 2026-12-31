@@ -68,7 +68,7 @@ function createDraft(data: Partial<Misskey.entities.NoteDraft>): Misskey.entitie
 }
 
 /** タイムラインやチャンネルの上に出ている、投稿しても閉じない投稿フォーム(freezeAfterPostedにすると、投稿したら閉じるほう) */
-async function mountForm(props: { channel?: typeof channel, specified?: Misskey.entities.UserLite, reply?: Misskey.entities.Note, freezeAfterPosted?: boolean, instant?: boolean } = {}) {
+async function mountForm(props: { channel?: typeof channel, specified?: Misskey.entities.UserLite, reply?: Misskey.entities.Note, freezeAfterPosted?: boolean, instant?: boolean, initialText?: string, initialCw?: string, initialFiles?: Misskey.entities.DriveFile[] } = {}) {
 	const postForm = shallowRef<InstanceType<typeof MkPostForm>>();
 	const { container } = render(defineComponent(() => () => h(MkPostForm, { ref: postForm, fixed: true, autofocus: false, ...props } as InstanceType<typeof MkPostForm>['$props'])), {
 		global: {
@@ -1092,4 +1092,26 @@ describe('MkPostForm: 「相互のみ」を覚えているときに返信する�
 	test('自分の指名のノートへの返信は、同じ宛先への指名で始まる', async () => {
 		expect(await reply({ ...mine, visibility: 'specified', visibleUserIds: ['carol'] })).toMatchObject({ visibility: 'specified', isMutualOnly: false, visibleUserIds: ['carol'] });
 	});
+});
+
+test('MkPostForm: 書きかけを出さない投稿フォーム(共有のページなど)から投稿しても、保存してあった書きかけは消えない', async () => {
+	miLocalStorage.setItem('drafts', JSON.stringify({ 'note:me': writing }));
+	const shared = await mountForm({ instant: true });
+	expect((await shared.post('shared')).text).toBe('shared');
+	expect(storedDrafts()).toEqual({ 'note:me': writing });
+	cleanup();
+
+	// ふつうの投稿フォームは、出した書きかけを投稿するので、投稿したら消える
+	const form = await mountForm();
+	expect((await form.post()).text).toBe('unfinished');
+	expect(storedDrafts()).toEqual({});
+});
+
+test('MkPostForm: 書きかけを出さない投稿フォームに渡した本文・ファイル・注釈は、書きかけが残っていても入れ替わらない', async () => {
+	miLocalStorage.setItem('drafts', JSON.stringify({ 'note:me': writing }));
+	const given = { initialText: 'title', initialCw: 'cw', initialFiles: [{ id: 'given', name: 'given.png' }] as Misskey.entities.DriveFile[] };
+	const form = await mountForm({ ...given, instant: true });
+	expect(form.textarea.value).toBe('title');
+	expect(await form.post()).toMatchObject({ text: 'title', cw: 'cw', fileIds: ['given'], visibility: 'home' });
+	expect(storedDrafts()).toEqual({ 'note:me': writing });
 });

@@ -7,7 +7,7 @@ import { Injectable } from '@nestjs/common';
 import { Endpoint } from '@/server/api/endpoint-base.js';
 import { JuiceSettingsService } from '@/core/JuiceSettingsService.js';
 import { DisposableEmailDomainService } from '@/core/DisposableEmailDomainService.js';
-import { resolveSignupApprovalSettings, resolveExploreOtherServersSettings, resolveEmailSettings, resolveEmojiRequestSettings, resolveAvatarDecorationRequestSettings, resolveRankingSettings, resolveRelayTimelineSettings, resolveMediaTimelineSettings, resolveLatexSettings, resolveReactionPiggybackSettings, resolveContactFormSettings, resolveCustomSplashTextSettings, resolveFollowApprovalDefaultSettings, resolveImportApprovalSettings, resolveReportCategorySettings, resolveEmailAliasSettings, resolveDisposableEmailSettings, resolveAiGeneratedFallbackCwSettings, resolveNovelFallbackCwSettings, resolveOauthLoginSettings, resolveMidiPlayerSettings, resolveDrawRoomSettings, resolveRemoteAvatarDecorationSettings, resolveDrawRoomLimitSettings, resolveCustomHeadTagsSettings, resolveChannelFederationSettings } from '@/models/JuiceSettings.js';
+import { resolveSignupApprovalSettings, resolveExploreOtherServersSettings, resolveEmailSettings, resolveEmojiRequestSettings, resolveAvatarDecorationRequestSettings, resolveRankingSettings, resolveRelayTimelineSettings, resolveMediaTimelineSettings, resolveLatexSettings, resolveReactionPiggybackSettings, resolveContactFormSettings, resolveCustomSplashTextSettings, resolveFollowApprovalDefaultSettings, resolveImportApprovalSettings, resolveReportCategorySettings, resolveEmailAliasSettings, resolveDisposableEmailSettings, resolveAiGeneratedFallbackCwSettings, resolveNovelFallbackCwSettings, resolveOauthLoginSettings, resolveMidiPlayerSettings, resolveDrawRoomSettings, resolveRemoteAvatarDecorationSettings, resolveDrawRoomLimitSettings, resolveCustomHeadTagsSettings, resolveChannelFederationSettings, resolveJuiceWrappedSettings } from '@/models/JuiceSettings.js';
 
 export const meta = {
 	tags: ['admin'],
@@ -283,6 +283,11 @@ export const meta = {
 				type: 'boolean',
 				optional: false, nullable: false,
 			},
+			// JUICE: 「JUICE Wrapped」(1年のふりかえり)を使えるようにするか
+			juiceWrappedEnabled: {
+				type: 'boolean',
+				optional: false, nullable: false,
+			},
 		},
 	},
 } as const;
@@ -333,6 +338,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 				...resolveDrawRoomSettings(settings),
 				...resolveRemoteAvatarDecorationSettings(settings),
 				...resolveDrawRoomLimitSettings(settings),
+				...resolveJuiceWrappedSettings(settings),
 			};
 		});
 	}

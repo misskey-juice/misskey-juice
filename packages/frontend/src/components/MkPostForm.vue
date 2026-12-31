@@ -1078,6 +1078,8 @@ function saveDraft() {
 }
 
 function deleteDraft() {
+	if (props.instant) return; // JUICE: 下書きに保存しない投稿フォームなので、ほかの書きかけを消さない
+
 	const draftsData = JSON.parse(miLocalStorage.getItem('drafts') ?? '{}') as StoredDrafts;
 
 	rememberStoredDraft(draftsData); // JUICE

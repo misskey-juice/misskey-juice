@@ -68,9 +68,11 @@ SPDX-License-Identifier: AGPL-3.0-only
 import { computed, onActivated, onDeactivated, onUnmounted, ref, useTemplateRef } from 'vue';
 import type { JuiceGame, JuiceGameStorage } from '@/utility/juice-games.js';
 import MkButton from '@/components/MkButton.vue';
+import { useJuiceGameKeys } from '@/composables/use-juice-game-keys.js';
 import { definePage } from '@/page.js';
 import { i18n } from '@/i18n.js';
 import { $i } from '@/i.js';
+import { useRouter } from '@/router.js';
 import {
 	fetchJuiceGames,
 	JUICE_GAME_STORAGE_MAX_BASES,
@@ -90,6 +92,8 @@ import {
 const props = defineProps<{
 	slug: string;
 }>();
+
+const router = useRouter();
 
 // undefined: 読み込み中、null: 見つからない
 const game = ref<JuiceGame | null | undefined>(undefined);
@@ -344,21 +348,22 @@ onUnmounted(() => {
 });
 //#endregion
 
+// ゲームにフォーカスが無いときに押した操作のキーが、Misskeyのショートカットにならないようにする
+const { focusFrame } = useJuiceGameKeys(frameEl, () => router.current.props.get('slug') === props.slug);
+
 let focusedOnce = false;
 
 function focusGame() {
 	// キーボードで遊べるように、最初に読み込めたときだけゲームにフォーカスを移す(ゲームの中で読み込み直しても、フォーカスを奪わない)
 	if (focusedOnce) return;
 	focusedOnce = true;
-	frameEl.value?.focus({ preventScroll: true });
+	focusFrame();
 }
 
 function openFullscreen() {
 	const el = frameEl.value;
 	if (el == null || typeof el.requestFullscreen !== 'function') return;
-	el.requestFullscreen().then(() => {
-		el.focus({ preventScroll: true });
-	}).catch(() => {});
+	el.requestFullscreen().then(focusFrame).catch(() => {});
 }
 
 definePage(() => ({

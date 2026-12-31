@@ -470,6 +470,23 @@ SPDX-License-Identifier: AGPL-3.0-only
 								</MkFolder>
 							</SearchMarker>
 
+							<SearchMarker v-slot="slotProps" :keywords="['wrapped', 'year', 'review', 'recap']">
+								<MkFolder :defaultOpen="slotProps.isParentOfTarget">
+									<template #icon><SearchIcon><i class="ti ti-glass-full"></i></SearchIcon></template>
+									<template #label><SearchLabel>JUICE Wrapped</SearchLabel><span v-if="folderModified.juiceWrapped" class="_modified">{{ i18n.ts.modified }}</span></template>
+									<template #suffix>{{ onOff(form.savedState.juiceWrappedEnabled) }}</template>
+
+									<div class="_gaps_m">
+										<SearchMarker :keywords="['wrapped', 'year', 'enable']">
+											<MkSwitch v-model="form.state.juiceWrappedEnabled">
+												<template #label><SearchLabel>{{ i18n.ts._juice.juiceWrappedEnabled }}</SearchLabel><span v-if="form.modifiedStates.juiceWrappedEnabled" class="_modified">{{ i18n.ts.modified }}</span></template>
+												<template #caption><SearchText>{{ i18n.ts._juice.juiceWrappedEnabledCaption }}</SearchText></template>
+											</MkSwitch>
+										</SearchMarker>
+									</div>
+								</MkFolder>
+							</SearchMarker>
+
 							<SearchMarker v-slot="slotProps" :keywords="['draw', 'drawing', 'room', 'chat', 'paint']">
 								<MkFolder :defaultOpen="slotProps.isParentOfTarget">
 									<template #icon><SearchIcon><i class="ti ti-palette"></i></SearchIcon></template>
@@ -877,6 +894,7 @@ const form = useForm({
 	rankingDisplayCount: settings.rankingDisplayCount,
 	relayTimelineEnabled: settings.relayTimelineEnabled,
 	mediaTimelineEnabled: settings.mediaTimelineEnabled,
+	juiceWrappedEnabled: settings.juiceWrappedEnabled,
 	// 入力欄はKB、サーバーに送るのはバイト
 	midiPlayerMaxSizeKb: settings.midiPlayerMaxSize / 1024,
 	latexEnabled: settings.latexEnabled,
@@ -1032,6 +1050,7 @@ function toPayload(state: FormState) {
 		rankingDisplayCount: state.rankingDisplayCount,
 		relayTimelineEnabled: state.relayTimelineEnabled,
 		mediaTimelineEnabled: state.mediaTimelineEnabled,
+		juiceWrappedEnabled: state.juiceWrappedEnabled,
 		midiPlayerMaxSize: Math.round(state.midiPlayerMaxSizeKb * 1024),
 		latexEnabled: state.latexEnabled,
 		drawRoomEnabled: state.drawRoomEnabled,
@@ -1085,6 +1104,7 @@ const folderKeys = {
 	contactForm: ['contactFormEnabled', 'contactFormLimit', 'contactFormRequireAuth', 'contactFormContentMaxLength'],
 	relayTimeline: ['relayTimelineEnabled'],
 	mediaTimeline: ['mediaTimelineEnabled'],
+	juiceWrapped: ['juiceWrappedEnabled'],
 	ranking: ['rankingAggregationPeriodHours', 'rankingDisplayCount'],
 	drawRoom: ['drawRoomEnabled', 'drawRoomMaxRoomMegabytes'],
 	latex: ['latexEnabled'],
