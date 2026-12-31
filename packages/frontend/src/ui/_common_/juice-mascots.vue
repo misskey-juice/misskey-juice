@@ -11,7 +11,7 @@ JUICE: 画面の上を動き回るマスコット(にゃんぷっぷー)。shime
 -->
 
 <template>
-<div v-if="!hidden" v-show="!covered" :class="[$style.root, { [$style.passThrough]: passThrough }]" aria-hidden="true">
+<div v-if="!hidden" v-show="!covered" :class="[$style.root, { [$style.passThrough]: passThrough }]" data-juice-mascots aria-hidden="true">
 	<img
 		v-for="mascot in mascots"
 		:key="mascot.id"
