@@ -4556,12 +4556,13 @@ async function postImage(area?: ImageArea | null): Promise<void> {
 	if (file == null) return;
 	cancelSelecting();
 	// JUICE: 落書きは、絵だけを付けて投稿する(部屋のURLは無い)
+	// (instant: 書きかけのノートが残っていても、付けた絵と入れ替わらない。書きかけもそのまま残る)
 	if (isDoodle.value) {
-		os.post({ initialFiles: [file] });
+		os.post({ initialFiles: [file], instant: true });
 		return;
 	}
 	// JUICE: 注意書き(CW)のある部屋の絵は、同じ注意書きを付けて投稿する
-	os.post({ initialFiles: [file], initialText: roomShareText(), ...(room.value?.cw != null ? { initialCw: room.value.cw } : {}) });
+	os.post({ initialFiles: [file], initialText: roomShareText(), ...(room.value?.cw != null ? { initialCw: room.value.cw } : {}), instant: true });
 }
 
 // JUICE: 部屋を共有する(部屋の名前とURLをノートに書く・URLをコピーする・端末の共有)
@@ -4569,7 +4570,7 @@ function openShareMenu(ev: MouseEvent): void {
 	os.popupMenu([{
 		text: i18n.ts.shareWithNote,
 		icon: 'ti ti-pencil',
-		action: () => os.post({ initialText: roomShareText(), ...(room.value?.cw != null ? { initialCw: room.value.cw } : {}) }),
+		action: () => os.post({ initialText: roomShareText(), ...(room.value?.cw != null ? { initialCw: room.value.cw } : {}), instant: true }),
 	}, {
 		text: i18n.ts.copyLink,
 		icon: 'ti ti-link',

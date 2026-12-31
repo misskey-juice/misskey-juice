@@ -381,7 +381,7 @@ async function post(): Promise<void> {
 	const file = await upload();
 	if (file == null) return;
 	if (props.attachable) emit('attach', file);
-	else os.post({ initialFiles: [file] });
+	else os.post({ initialFiles: [file], instant: true }); // 書きかけのノートが残っていても、付けた動画と入れ替わらない
 	close();
 }
 
