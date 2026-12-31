@@ -171,6 +171,8 @@ export const paramDef = {
 		hideFromMediaTimeline: { type: 'boolean', default: false },
 		// JUICE: 「小説」フラグ
 		isNovel: { type: 'boolean', default: false },
+		// JUICE: 「相互のみ」。相互フォローの人は、投稿するときに決める
+		isMutualOnly: { type: 'boolean', default: false },
 		reactionAcceptance: { type: 'string', nullable: true, enum: [null, 'likeOnly', 'likeOnlyForRemote', 'nonSensitiveOnly', 'nonSensitiveOnlyForLocalLikeOnlyForRemote'], default: null },
 		replyId: { type: 'string', format: 'misskey:id', nullable: true },
 		renoteId: { type: 'string', format: 'misskey:id', nullable: true },
@@ -236,6 +238,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 				isAIGenerated: ps.isAIGenerated,
 				hideFromMediaTimeline: ps.hideFromMediaTimeline,
 				isNovel: ps.isNovel,
+				isMutualOnly: ps.isMutualOnly,
 				reactionAcceptance: ps.reactionAcceptance,
 				visibility: ps.visibility,
 				visibleUserIds: ps.visibleUserIds ?? [],

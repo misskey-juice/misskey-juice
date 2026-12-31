@@ -684,6 +684,21 @@ function smallerVisibility(a: Visibility, b: Visibility): Visibility {
 	return 'public';
 }
 
+// JUICE: いつもの公開範囲として「相互のみ」を覚えているか。覚えているときは、ボタンひとつのRenoteも「相互のみ」にする
+// (付けないと、宛先のない指名になって、自分にしか見えないRenoteになる)
+function isRememberedMutualOnly(configuredVisibility: Visibility): boolean {
+	return configuredVisibility === 'specified' && prefer.s.rememberNoteVisibility && store.s.isMutualOnly;
+}
+
+// JUICE: Renoteできなかったときに見せる文言
+function renoteErrorText(err: unknown): string {
+	if (typeof err === 'object' && err != null) {
+		if ('code' in err && err.code === 'TOO_MANY_MUTUAL_FOLLOWERS') return i18n.ts._visibility.mutualTooManyFollowers;
+		if ('message' in err && typeof err.message === 'string') return err.message;
+	}
+	return i18n.ts.somethingHappened;
+}
+
 export function getRenoteMenu(props: {
 	note: Misskey.entities.Note;
 	renoteButton: ShallowRef<HTMLElement | null | undefined>;
@@ -707,11 +722,16 @@ export function getRenoteMenu(props: {
 		channelId?: string | null;
 		localOnly?: boolean;
 		visibility?: Visibility;
+		// JUICE: 相互のみ
+		isMutualOnly?: boolean;
 	}, toastText: string) => {
 		if (props.mock) return;
 		misskeyApi('notes/create', payload).then((res) => {
 			os.toast(toastText);
 			globalEvents.emit('notePosted', res.createdNote);
+		}).catch(err => {
+			// JUICE: Renoteできなかったとき(「相互のみ」で、相互フォローの人が多すぎるときなど)に、黙って終わらないよう知らせる
+			os.alert({ type: 'error', text: renoteErrorText(err) });
 		});
 	};
 
@@ -720,6 +740,8 @@ export function getRenoteMenu(props: {
 		channelId?: string | null;
 		localOnly?: boolean;
 		visibility?: Visibility;
+		// JUICE: 相互のみ
+		isMutualOnly?: boolean;
 	}, toastText: string) => {
 		if (props.mock) return;
 		try {
@@ -730,8 +752,7 @@ export function getRenoteMenu(props: {
 			globalEvents.emit('notePosted', res.createdNote);
 		} catch (err) {
 			// JUICE: 解除できてリノートし直せなかったときなども、黙って終わらないよう知らせる
-			const message = typeof err === 'object' && err != null && 'message' in err && typeof err.message === 'string' ? err.message : null;
-			os.alert({ type: 'error', text: message ?? i18n.ts.somethingHappened });
+			os.alert({ type: 'error', text: renoteErrorText(err) });
 		}
 	};
 
@@ -793,6 +814,7 @@ export function getRenoteMenu(props: {
 				postRenote({
 					localOnly,
 					visibility,
+					isMutualOnly: isRememberedMutualOnly(configuredVisibility),
 					renoteId: appearNote.id,
 				}, i18n.ts.renoted);
 			},
@@ -814,6 +836,7 @@ export function getRenoteMenu(props: {
 				await unrenoteAndRenote({
 					localOnly,
 					visibility,
+					isMutualOnly: isRememberedMutualOnly(configuredVisibility),
 					renoteId: appearNote.id,
 				}, i18n.ts.renoted);
 			},

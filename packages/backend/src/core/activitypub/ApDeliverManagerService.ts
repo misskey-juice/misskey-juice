@@ -4,15 +4,17 @@
  */
 
 import { Inject, Injectable } from '@nestjs/common';
-import { IsNull, Not } from 'typeorm';
+import { In, IsNull, Not } from 'typeorm';
 import { DI } from '@/di-symbols.js';
-import type { FollowingsRepository } from '@/models/_.js';
+import type { FollowingsRepository, MiNote, UsersRepository } from '@/models/_.js';
 import type { MiLocalUser, MiRemoteUser, MiUser } from '@/models/User.js';
 import { QueueService } from '@/core/QueueService.js';
 import { UserEntityService } from '@/core/entities/UserEntityService.js';
 import { bindThis } from '@/decorators.js';
 import type { IActivity } from '@/core/activitypub/type.js';
 import { ThinUser } from '@/queue/types.js';
+import { planMutualOnlyCopies } from '@/core/activitypub/misc/mutual-only-delivery.js';
+import type { MutualOnlyCopy } from '@/core/activitypub/misc/mutual-only-delivery.js';
 
 interface IRecipe {
 	type: string;
@@ -155,6 +157,9 @@ export class ApDeliverManagerService {
 		@Inject(DI.followingsRepository)
 		private followingsRepository: FollowingsRepository,
 
+		@Inject(DI.usersRepository)
+		private usersRepository: UsersRepository,
+
 		private userEntityService: UserEntityService,
 		private queueService: QueueService,
 	) {
@@ -214,6 +219,33 @@ export class ApDeliverManagerService {
 		);
 		for (const to of targets) manager.addDirectRecipe(to);
 		await manager.execute();
+	}
+
+	/**
+	 * JUICE: 公開範囲「相互のみ」のノートについてのアクティビティを配送する。
+	 * 届け先は、宛先の人(本文でメンションした人・返信先の人も入っている)のサーバーだけ(分け方と理由は mutual-only-delivery.ts を参照)
+	 * @param actor
+	 * @param note
+	 * @param renderActivity 送る組を受け取って、その組に送るアクティビティを作る
+	 * @param options.coverMissing 宛先だった人の中に、もう情報が残っていない人がいるとき、その人の分の組にも行き渡るように多めに送る
+	 */
+	@bindThis
+	public async deliverMutualOnly(
+		actor: { id: MiLocalUser['id']; host: null; },
+		note: Pick<MiNote, 'visibleUserIds' | 'mentions' | 'replyUserId'>,
+		renderActivity: (copy: MutualOnlyCopy) => IActivity,
+		options: { coverMissing?: boolean } = {},
+	): Promise<void> {
+		const userIds = note.visibleUserIds;
+		if (userIds.length === 0) return;
+
+		const found = new Map((await this.usersRepository.findBy({ id: In(userIds) })).map(user => [user.id, user]));
+		const users = userIds.map(id => found.get(id)).filter(user => user != null);
+		const missingCount = options.coverMissing ? userIds.length - users.length : 0;
+
+		for (const copy of planMutualOnlyCopies(users, note, missingCount)) {
+			await this.queueService.deliverMany({ id: actor.id }, renderActivity(copy), copy.inboxes);
+		}
 	}
 
 	@bindThis

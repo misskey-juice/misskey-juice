@@ -1831,6 +1831,7 @@ describe('Endpoints', () => {
 				midiPlayerMaxSize: 500 * 1024,
 				drawRoomEnabled: true,
 				drawRoomMaxRoomMegabytes: 256,
+				juiceWrappedEnabled: true,
 			});
 		});
 
@@ -3017,6 +3018,7 @@ describe('Endpoints', () => {
 				midiPlayerMaxSize: 500 * 1024,
 				drawRoomEnabled: true,
 				drawRoomMaxRoomMegabytes: 256,
+				juiceWrappedEnabled: true,
 				channelFederationTagPrefix: 'juice_channel_',
 				followApprovalDefaultLocalSeconds: 0,
 				followApprovalDefaultRemoteSeconds: 0,

@@ -45,6 +45,7 @@ import { FederationDiagnosisService } from './FederationDiagnosisService.js';
 import { ImportRequestService } from './ImportRequestService.js';
 import { RemoteAvatarDecorationService } from './RemoteAvatarDecorationService.js';
 import { JuiceUserRankingService } from './JuiceUserRankingService.js';
+import { JuiceWrappedService } from './JuiceWrappedService.js';
 import { EmailI18nService } from './EmailI18nService.js';
 import { MetaService } from './MetaService.js';
 import { MfmService } from './MfmService.js';
@@ -204,6 +205,7 @@ const $FederationDiagnosisService: Provider = { provide: 'FederationDiagnosisSer
 const $ImportRequestService: Provider = { provide: 'ImportRequestService', useExisting: ImportRequestService };
 const $RemoteAvatarDecorationService: Provider = { provide: 'RemoteAvatarDecorationService', useExisting: RemoteAvatarDecorationService };
 const $JuiceUserRankingService: Provider = { provide: 'JuiceUserRankingService', useExisting: JuiceUserRankingService };
+const $JuiceWrappedService: Provider = { provide: 'JuiceWrappedService', useExisting: JuiceWrappedService };
 const $EmailI18nService: Provider = { provide: 'EmailI18nService', useExisting: EmailI18nService };
 const $MetaService: Provider = { provide: 'MetaService', useExisting: MetaService };
 const $MfmService: Provider = { provide: 'MfmService', useExisting: MfmService };
@@ -372,6 +374,7 @@ const $ApQuestionService: Provider = { provide: 'ApQuestionService', useExisting
 		ImportRequestService,
 		RemoteAvatarDecorationService,
 		JuiceUserRankingService,
+		JuiceWrappedService,
 		EmailI18nService,
 		MetaService,
 		MfmService,
@@ -537,6 +540,7 @@ const $ApQuestionService: Provider = { provide: 'ApQuestionService', useExisting
 		$ImportRequestService,
 		$RemoteAvatarDecorationService,
 		$JuiceUserRankingService,
+		$JuiceWrappedService,
 		$EmailI18nService,
 		$MetaService,
 		$MfmService,
@@ -703,6 +707,7 @@ const $ApQuestionService: Provider = { provide: 'ApQuestionService', useExisting
 		ImportRequestService,
 		RemoteAvatarDecorationService,
 		JuiceUserRankingService,
+		JuiceWrappedService,
 		EmailI18nService,
 		MetaService,
 		MfmService,
@@ -867,6 +872,7 @@ const $ApQuestionService: Provider = { provide: 'ApQuestionService', useExisting
 		$ImportRequestService,
 		$RemoteAvatarDecorationService,
 		$JuiceUserRankingService,
+		$JuiceWrappedService,
 		$EmailI18nService,
 		$MetaService,
 		$MfmService,

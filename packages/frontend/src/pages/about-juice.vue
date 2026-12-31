@@ -162,7 +162,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 							PixelFed
 							<template #suffix>GitHub</template>
 						</FormLink>
-						<!-- JUICE: 投稿の編集(ActivityPubのUpdate)の受け取りは、この2つの形式・振る舞いに合わせたので横に並べる -->
+						<!-- JUICE: 投稿の編集(ActivityPubのUpdate)の受け取りは、この2つの形式・振る舞いに合わせたので横に並べる。
+						公開範囲の「相互のみ」(投稿した時点の相互フォローの人を宛先にする)も、Fedibirdの作りを参考にした -->
 						<div :class="$style.inspiredPair">
 							<FormLink to="https://github.com/mastodon/mastodon" external>
 								<template #icon><i class="ti ti-bulb"></i></template>
@@ -175,6 +176,12 @@ SPDX-License-Identifier: AGPL-3.0-only
 								<template #suffix>GitHub</template>
 							</FormLink>
 						</div>
+						<!-- JUICE: 1年のふりかえり(JUICE Wrapped)のもと -->
+						<FormLink to="https://www.spotify.com/wrapped/" external>
+							<template #icon><i class="ti ti-bulb"></i></template>
+							Spotify Wrapped
+							<template #suffix>spotify.com</template>
+						</FormLink>
 					</div>
 				</FormSection>
 
@@ -284,6 +291,8 @@ const features = [
 	{ icon: 'ti ti-input-search', text: i18n.ts._aboutJuice._features.webSearch },
 	{ icon: 'ti ti-device-tv', text: i18n.ts._aboutJuice._features.channelFederation },
 	{ icon: 'ti ti-cat', text: i18n.ts._aboutJuice._features.mascot },
+	{ icon: 'ti ti-friends', text: i18n.ts._aboutJuice._features.mutualOnly },
+	{ icon: 'ti ti-glass-full', text: i18n.ts._aboutJuice._features.juiceWrapped },
 ];
 
 // JUICE: この一覧に載っている機能が、どういう経路で実装されたかをざっくり示す

@@ -65,7 +65,11 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<div :class="$style.reactionPreview">
 						<div :class="$style.previewLabel">{{ i18n.ts._emojiRequestPage.preview }}</div>
 						<div :class="$style.previewCaption">{{ i18n.ts._emojiRequestPage.previewCaption }}</div>
-						<MkNote :mock="true" :note="exampleNoteFor(draft)" :class="$style.previewNote"/>
+						<!-- JUICE: MkNoteは最初に受け取ったノートで描き続けるので、名前の横に付けるかを切り替えたら作り直す -->
+						<MkNote :key="String(draft.previewInName)" :mock="true" :note="exampleNoteFor(draft)" :class="$style.previewNote"/>
+						<MkSwitch v-model="draft.previewInName" :class="$style.previewInName">
+							<template #label>{{ i18n.ts._emojiRequestPage.previewInName }}</template>
+						</MkSwitch>
 					</div>
 
 					<!-- JUICE: 差し替え申請(既存の絵文字の画像だけを差し替える) -->
@@ -227,6 +231,8 @@ type EmojiRequestDraft = {
 	deleteFileAfterReview: boolean;
 	// JUICE: 差し替え申請(既存の絵文字の画像だけを差し替える)の対象。nullなら通常の新規申請
 	targetEmojiId: string | null;
+	// JUICE: プレビューで、自分の名前の横にもこの絵文字を付けてみる
+	previewInName: boolean;
 };
 
 const drafts = ref<EmojiRequestDraft[]>([]);
@@ -302,7 +308,7 @@ function exampleNoteFor(draft: EmojiRequestDraft): Misskey.entities.Note {
 		id: '0000000000',
 		createdAt: new Date().toISOString(),
 		userId: $i.id,
-		user: $i,
+		user: draft.previewInName ? exampleUserWithEmoji(draft) : $i,
 		text: i18n.ts._emojiRequestPage.previewSampleNoteText,
 		cw: null,
 		visibility: 'public',
@@ -319,6 +325,18 @@ function exampleNoteFor(draft: EmojiRequestDraft): Misskey.entities.Note {
 		files: [],
 		replyId: null,
 		renoteId: null,
+	};
+}
+
+// JUICE: 名前の横に、申請中の絵文字を付けた自分。名前の絵文字は、user.emojisに入れた画像で出す
+// (MkUserName→Mfm。まだ登録されていないので、ふつうの絵文字の一覧には無い)
+function exampleUserWithEmoji(draft: EmojiRequestDraft): Misskey.entities.UserLite {
+	// MFMの:name:として読めない名前(まだ入力していない・使えない文字がある)のときは、仮の名前で出す
+	const emojiName = /^[a-zA-Z0-9_]+$/.test(draft.name) ? draft.name : 'preview';
+	return {
+		...$i,
+		name: `${$i.name ?? $i.username} :${emojiName}:`,
+		emojis: { [emojiName]: draft.previewUrl },
 	};
 }
 
@@ -392,6 +410,7 @@ function chooseFile(ev: PointerEvent) {
 				localOnly: false,
 				deleteFileAfterReview: false,
 				targetEmojiId: null,
+				previewInName: false,
 			});
 		}
 	});
@@ -610,6 +629,10 @@ definePage(() => ({
 	font-size: 0.85em;
 	opacity: 0.7;
 	text-align: center;
+}
+
+.previewInName {
+	align-self: flex-start;
 }
 
 .previewNote {

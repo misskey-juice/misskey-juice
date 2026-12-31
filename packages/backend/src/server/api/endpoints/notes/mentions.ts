@@ -63,7 +63,9 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 				.andWhere(new Brackets(qb => {
 					qb // このmeIdAsListパラメータはqueryServiceのgenerateVisibilityQueryでセットされる
 						.where(':meIdAsList <@ note.mentions')
-						.orWhere(':meIdAsList <@ note.visibleUserIds');
+						// JUICE: 「相互のみ」のノートは、相互フォローの人みんなが宛先に入っているので、宛先に入っているだけでは
+						// 自分あてとして出さない(メンションされたとき・自分への返信のときは、上の条件で出る)
+						.orWhere('(:meIdAsList <@ note.visibleUserIds AND note.isMutualOnly = FALSE)');
 				}))
 				// Avoid scanning primary key index
 				.orderBy('CONCAT(note.id)', (ps.sinceDate || ps.sinceId) ? 'ASC' : 'DESC')

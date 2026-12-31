@@ -117,6 +117,7 @@ export const paramDef = {
 		midiPlayerMaxSize: { type: 'integer', minimum: 1024, maximum: 50 * 1024 * 1024 },
 		drawRoomEnabled: { type: 'boolean' },
 		drawRoomMaxRoomMegabytes: { type: 'integer', minimum: 16, maximum: 512 },
+		juiceWrappedEnabled: { type: 'boolean' },
 	},
 } as const;
 
@@ -191,6 +192,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 			if (ps.midiPlayerMaxSize !== undefined) set.midiPlayerMaxSize = ps.midiPlayerMaxSize;
 			if (ps.drawRoomEnabled !== undefined) set.drawRoomEnabled = ps.drawRoomEnabled;
 			if (ps.drawRoomMaxRoomMegabytes !== undefined) set.drawRoomMaxRoomMegabytes = ps.drawRoomMaxRoomMegabytes;
+			if (ps.juiceWrappedEnabled !== undefined) set.juiceWrappedEnabled = ps.juiceWrappedEnabled;
 
 			const after = await this.juiceSettingsService.update(set);
 

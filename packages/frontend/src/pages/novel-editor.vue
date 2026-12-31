@@ -689,7 +689,8 @@ async function postNovel(): Promise<void> {
 		});
 	})());
 	if (file == null) return;
-	os.post({ initialFiles: [file], initialText: currentWork.value.title.trim() });
+	// instant: 書きかけのノートが残っていても、付けた本文と入れ替わらない(書きかけもそのまま残る)
+	os.post({ initialFiles: [file], initialText: currentWork.value.title.trim(), instant: true });
 }
 //#endregion
 

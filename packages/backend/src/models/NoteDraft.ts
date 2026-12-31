@@ -95,6 +95,13 @@ export class MiNoteDraft {
 	})
 	public isNovel: boolean;
 
+	// JUICE: 「相互のみ」。相互フォローの人は、下書きを投稿する(予約投稿を含む)ときに決める
+	@Column('boolean', {
+		default: false,
+		comment: 'Whether this note draft is posted to the mutual followers of the author (JUICE).',
+	})
+	public isMutualOnly: boolean;
+
 	@Column('varchar', {
 		length: 64, nullable: true,
 	})

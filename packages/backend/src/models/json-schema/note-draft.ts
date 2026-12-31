@@ -176,6 +176,11 @@ export const packedNoteDraftSchema = {
 			type: 'boolean',
 			optional: false, nullable: false,
 		},
+		// JUICE: 「相互のみ」
+		isMutualOnly: {
+			type: 'boolean',
+			optional: false, nullable: false,
+		},
 		reactionAcceptance: {
 			type: 'string',
 			optional: false, nullable: true,

@@ -170,6 +170,11 @@ export interface JuiceSettingsValue {
 	 * リモートのユーザー(Misskey系)のアイコンのデコレーションを表示するか。既定は有効
 	 */
 	remoteAvatarDecorationsEnabled?: boolean;
+
+	/**
+	 * 「JUICE Wrapped」(1年のふりかえり)を使えるようにするか。既定は有効
+	 */
+	juiceWrappedEnabled?: boolean;
 }
 
 // JUICE: misskey-tempuraのコンタクトフォームを参考に追加
@@ -606,6 +611,18 @@ export function resolveRemoteAvatarDecorationSettings(settings: JuiceSettingsVal
 } {
 	return {
 		remoteAvatarDecorationsEnabled: settings.remoteAvatarDecorationsEnabled ?? true,
+	};
+}
+
+/**
+ * jsonb には存在しないキーがありうるため、デフォルト値を解決してから返す。
+ * admin/juice/settings・juice/public-settings・JuiceWrappedServiceの3箇所で共通利用する。
+ */
+export function resolveJuiceWrappedSettings(settings: JuiceSettingsValue): {
+	juiceWrappedEnabled: boolean;
+} {
+	return {
+		juiceWrappedEnabled: settings.juiceWrappedEnabled ?? true,
 	};
 }
 

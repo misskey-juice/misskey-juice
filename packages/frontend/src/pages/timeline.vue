@@ -6,6 +6,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 <template>
 <PageWithHeader v-model:tab="src" :actions="headerActions" :tabs="$i ? headerTabs : headerTabsWhenNotLogin" :swipable="true" :displayMyAvatar="true" :canOmitTitle="true">
 	<div class="_spacer" style="--MI_SPACER-w: 800px;">
+		<!-- JUICE: 年末年始に、1年のふりかえり(JUICE Wrapped)を知らせる -->
+		<MkJuiceWrappedBanner style="margin-bottom: var(--MI-margin);"/>
 		<MkTip v-if="isBasicTimeline(src)" :k="`tl.${src}`" style="margin-bottom: var(--MI-margin);">
 			{{ i18n.ts._timelineDescription[src] }}
 		</MkTip>
@@ -14,6 +16,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<div v-if="prefer.r.showFixedWebSearch.value" :class="$style.webSearch" class="_panel">
 			<MkGoogle q=""/>
 		</div>
+		<!-- JUICE: 「.」キーでの更新(スクロール中は先頭へ戻るだけ、先頭で押すと新着を読み込む)を有効にしている(refreshHotkey) -->
 		<MkStreamingNotesTimeline
 			ref="tlComponent"
 			:key="src + withRenotes + effectiveWithReplies + effectiveOnlyFiles + withSensitive + localOnly + onlyNovel + onlyPublic + relayTimelineFilter.join(',') + mediaTimelineSrc + ($i ? $i.filteredLanguages.join(',') + $i.excludeOwnNotesFromLanguageFilter : '')"
@@ -30,6 +33,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			:onlyPublic="(src === 'home' || src === 'social') && onlyPublic"
 			:pixelfedMode="src === 'media'"
 			:sound="true"
+			:refreshHotkey="true"
 		/>
 	</div>
 </PageWithHeader>
@@ -45,6 +49,7 @@ import type { PageHeaderItem } from '@/types/page-header.js';
 import MkStreamingNotesTimeline from '@/components/MkStreamingNotesTimeline.vue';
 import MkPostForm from '@/components/MkPostForm.vue';
 import MkGoogle from '@/components/MkGoogle.vue';
+import MkJuiceWrappedBanner from '@/components/MkJuiceWrappedBanner.vue';
 import * as os from '@/os.js';
 import { store } from '@/store.js';
 import { i18n } from '@/i18n.js';

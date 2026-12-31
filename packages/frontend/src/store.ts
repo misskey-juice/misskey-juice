@@ -36,11 +36,21 @@ export const store = markRaw(new Pizzax('base', {
 		where: 'account',
 		default: [] as string[],
 	},
+	// JUICE: タイムラインの上の「JUICE Wrapped」のお知らせを閉じた年(何年の分を閉じたか)
+	juiceWrappedBannerClosedYear: {
+		where: 'account',
+		default: 0,
+	},
 	visibility: {
 		where: 'deviceAccount',
 		default: 'public' as (typeof Misskey.noteVisibilities)[number],
 	},
 	localOnly: {
+		where: 'deviceAccount',
+		default: false,
+	},
+	// JUICE: 公開範囲を覚えておく設定のとき、「相互のみ」を選んでいたか(visibilityはspecified)
+	isMutualOnly: {
 		where: 'deviceAccount',
 		default: false,
 	},

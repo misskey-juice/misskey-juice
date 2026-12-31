@@ -29,6 +29,15 @@ export class UploadAbortedError extends Error {
 	}
 }
 
+// JUICE: サーバーの手前(リバースプロキシなど)が返すエラーのページは、JSONとして読めない
+function isJsonObject(text: string): boolean {
+	try {
+		return JSON.parse(text) instanceof Object;
+	} catch {
+		return false;
+	}
+}
+
 export function uploadFile(file: File | Blob, options: {
 	name?: string;
 	folderId?: string | null;
@@ -76,6 +85,18 @@ export function uploadFile(file: File | Blob, options: {
 
 		xhr.open('POST', apiUrl + '/drive/files/create', true);
 		xhr.onload = ((ev: ProgressEvent<XMLHttpRequest>) => {
+			// JUICE: 読めない応答も、失敗として終わらせる(下で読もうとして例外になると、アップロード中の表示がずっと消えない)。
+			// 大きすぎるとき(413)は、下で専用の文を出す
+			if (xhr.status !== 413 && !isJsonObject(xhr.response)) {
+				os.alert({
+					type: 'error',
+					title: i18n.ts.failedToUpload,
+					text: i18n.ts.gotInvalidResponseErrorDescription,
+				});
+				reject();
+				return;
+			}
+
 			if (xhr.status !== 200 || ev.target == null || ev.target.response == null) {
 				if (xhr.status === 413) {
 					os.alert({
@@ -132,6 +153,16 @@ export function uploadFile(file: File | Blob, options: {
 			globalEvents.emit('driveFileCreated', driveFile);
 			resolve(driveFile);
 		}) as (ev: ProgressEvent<EventTarget>) => void;
+
+		// JUICE: 通信できなかったときも、失敗として終わらせる(終わらないと、アップロード中の表示がずっと消えない)
+		xhr.onerror = () => {
+			os.alert({
+				type: 'error',
+				title: i18n.ts.failedToUpload,
+				text: i18n.ts.serverIsDead,
+			});
+			reject();
+		};
 
 		if (options.onProgress) {
 			xhr.upload.onprogress = ev => {
