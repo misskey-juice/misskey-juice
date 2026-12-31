@@ -523,6 +523,8 @@ import type {
 	IJuiceUpdateAutoLocalOnlyForMfmRequest,
 	IJuiceUpdateEmailLangRequest,
 	IJuiceUpdateMuteAiGeneratedRequest,
+	IJuiceWrappedRequest,
+	IJuiceWrappedResponse,
 	IMoveRequest,
 	IMoveResponse,
 	INotificationsRequest,
@@ -1128,6 +1130,7 @@ export type Endpoints = {
 	'i/juice/update-auto-local-only-for-mfm': { req: IJuiceUpdateAutoLocalOnlyForMfmRequest; res: EmptyResponse };
 	'i/juice/update-email-lang': { req: IJuiceUpdateEmailLangRequest; res: EmptyResponse };
 	'i/juice/update-mute-ai-generated': { req: IJuiceUpdateMuteAiGeneratedRequest; res: EmptyResponse };
+	'i/juice/wrapped': { req: IJuiceWrappedRequest; res: IJuiceWrappedResponse };
 	'i/move': { req: IMoveRequest; res: IMoveResponse };
 	'i/notifications': { req: INotificationsRequest; res: INotificationsResponse };
 	'i/notifications-grouped': { req: INotificationsGroupedRequest; res: INotificationsGroupedResponse };

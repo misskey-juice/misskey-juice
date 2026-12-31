@@ -176,6 +176,12 @@ SPDX-License-Identifier: AGPL-3.0-only
 								<template #suffix>GitHub</template>
 							</FormLink>
 						</div>
+						<!-- JUICE: 1年のふりかえり(JUICE Wrapped)のもと -->
+						<FormLink to="https://www.spotify.com/wrapped/" external>
+							<template #icon><i class="ti ti-bulb"></i></template>
+							Spotify Wrapped
+							<template #suffix>spotify.com</template>
+						</FormLink>
 					</div>
 				</FormSection>
 
@@ -286,6 +292,7 @@ const features = [
 	{ icon: 'ti ti-device-tv', text: i18n.ts._aboutJuice._features.channelFederation },
 	{ icon: 'ti ti-cat', text: i18n.ts._aboutJuice._features.mascot },
 	{ icon: 'ti ti-friends', text: i18n.ts._aboutJuice._features.mutualOnly },
+	{ icon: 'ti ti-glass-full', text: i18n.ts._aboutJuice._features.juiceWrapped },
 ];
 
 // JUICE: この一覧に載っている機能が、どういう経路で実装されたかをざっくり示す

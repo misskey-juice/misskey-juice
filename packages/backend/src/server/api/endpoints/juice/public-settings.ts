@@ -6,7 +6,7 @@
 import { Injectable } from '@nestjs/common';
 import { Endpoint } from '@/server/api/endpoint-base.js';
 import { JuiceSettingsService } from '@/core/JuiceSettingsService.js';
-import { resolveSignupApprovalSettings, resolveExploreOtherServersSettings, resolveEmojiRequestSettings, resolveAvatarDecorationRequestSettings, resolveRelayTimelineSettings, resolveMediaTimelineSettings, resolveLatexSettings, resolveReactionPiggybackSettings, resolveImportApprovalSettings, resolveContactFormSettings, resolveReportCategorySettings, resolveOauthLoginSettings, resolveMidiPlayerSettings, resolveDrawRoomSettings, resolveDrawRoomLimitSettings, resolveFollowApprovalDefaultSettings, resolveChannelFederationSettings } from '@/models/JuiceSettings.js';
+import { resolveSignupApprovalSettings, resolveExploreOtherServersSettings, resolveEmojiRequestSettings, resolveAvatarDecorationRequestSettings, resolveRelayTimelineSettings, resolveMediaTimelineSettings, resolveLatexSettings, resolveReactionPiggybackSettings, resolveImportApprovalSettings, resolveContactFormSettings, resolveReportCategorySettings, resolveOauthLoginSettings, resolveMidiPlayerSettings, resolveDrawRoomSettings, resolveDrawRoomLimitSettings, resolveFollowApprovalDefaultSettings, resolveChannelFederationSettings, resolveJuiceWrappedSettings } from '@/models/JuiceSettings.js';
 
 export const meta = {
 	tags: ['meta'],
@@ -165,6 +165,10 @@ export const meta = {
 				type: 'number',
 				optional: false, nullable: false,
 			},
+			juiceWrappedEnabled: {
+				type: 'boolean',
+				optional: false, nullable: false,
+			},
 			// JUICE: チャンネルの連合用のハッシュタグの前に付ける文字(チャンネルの設定画面・案内に出す)
 			channelFederationTagPrefix: {
 				type: 'string',
@@ -223,6 +227,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 				...resolveMidiPlayerSettings(settings),
 				...resolveDrawRoomSettings(settings),
 				...resolveDrawRoomLimitSettings(settings),
+				...resolveJuiceWrappedSettings(settings),
 				...resolveChannelFederationSettings(settings),
 				// JUICE: 設定の「新しいアカウントからのフォローを承認制にする」で、「既定値を使う」の期間を出すため
 				...resolveFollowApprovalDefaultSettings(settings),
