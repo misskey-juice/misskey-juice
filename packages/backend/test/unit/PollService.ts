@@ -141,9 +141,11 @@ describe('PollService', () => {
 		await settle();
 	}
 
-	/** フォロワー・宛先の人のサーバーへ配送しようとしたもの */
+	// 投稿したときの配送(Create)は待たずに行われ、遅れて来ることがあるので、投票の更新(Update)だけを数える
+
+	/** フォロワー・宛先の人のサーバーへ配送しようとした、投票の更新 */
 	function deliveries() {
-		return deliverMany.mock.calls.map(([, content, inboxes]) => ({
+		return deliverMany.mock.calls.filter(([, content]) => content?.type === 'Update').map(([, content, inboxes]) => ({
 			// eslint-disable-next-line @typescript-eslint/no-explicit-any
 			activity: content as any,
 			inboxes: [...inboxes.keys()],
@@ -154,9 +156,9 @@ describe('PollService', () => {
 		return deliveries().flatMap(d => d.inboxes).sort();
 	}
 
-	/** リレーへ配送しようとしたもの */
+	/** リレーへ配送しようとした、投票の更新 */
 	function relayedInboxes(): string[] {
-		return deliver.mock.calls.map(call => call[2]).filter((inbox): inbox is string => inbox != null);
+		return deliver.mock.calls.filter(([, content]) => content?.type === 'Update').map(call => call[2]).filter((inbox): inbox is string => inbox != null);
 	}
 
 	beforeAll(async () => {
@@ -223,8 +225,8 @@ describe('PollService', () => {
 
 			await voteAndDeliverUpdate(note);
 
-			expect(deliveredInboxes()).toStrictEqual(['https://a.example/inbox', 'https://b.example/inbox']);
-			expect(relayedInboxes()).toStrictEqual([RELAY_INBOX]);
+			await vi.waitFor(() => expect(deliveredInboxes()).toStrictEqual(['https://a.example/inbox', 'https://b.example/inbox']));
+			await vi.waitFor(() => expect(relayedInboxes()).toStrictEqual([RELAY_INBOX]));
 
 			const { activity } = deliveries()[0];
 			expect(activity.type).toBe('Update');
@@ -238,7 +240,7 @@ describe('PollService', () => {
 
 			await voteAndDeliverUpdate(note);
 
-			expect(deliveredInboxes()).toStrictEqual(['https://a.example/inbox', 'https://b.example/inbox']);
+			await vi.waitFor(() => expect(deliveredInboxes()).toStrictEqual(['https://a.example/inbox', 'https://b.example/inbox']));
 			expect(relayedInboxes()).toStrictEqual([]);
 		});
 
@@ -247,7 +249,7 @@ describe('PollService', () => {
 
 			await voteAndDeliverUpdate(note);
 
-			expect(deliveredInboxes()).toStrictEqual(['https://a.example/inbox', 'https://b.example/inbox']);
+			await vi.waitFor(() => expect(deliveredInboxes()).toStrictEqual(['https://a.example/inbox', 'https://b.example/inbox']));
 			expect(relayedInboxes()).toStrictEqual([]);
 
 			// 宛先は、ノートと同じ(フォロワーあて)
