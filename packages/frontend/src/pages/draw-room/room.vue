@@ -17,8 +17,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<template v-if="room.isEnded">
 					<div :class="$style.statusText"><i class="ti ti-archive"></i> {{ room.keepAfterEnd ? i18n.ts._drawRoom.ended : deletesInMinutes == null ? i18n.ts._drawRoom.endedNotKept : deletesInMinutes > 0 ? i18n.tsx._drawRoom.endedNotKeptRemaining({ n: deletesInMinutes }) : i18n.ts._drawRoom.endedNotKeptSoon }}</div>
 					<div :class="$style.statusButtons">
-						<MkButton small @click="saveImageToDrive()"><i class="ti ti-cloud-upload"></i> {{ i18n.ts._drawRoom.saveImage }}</MkButton>
-						<MkButton small @click="postImage()"><i class="ti ti-pencil"></i> {{ i18n.ts._drawRoom.postImage }}</MkButton>
+						<MkButton v-if="!isGuest" small @click="saveImageToDrive()"><i class="ti ti-cloud-upload"></i> {{ i18n.ts._drawRoom.saveImage }}</MkButton>
+						<MkButton v-if="!isGuest" small @click="postImage()"><i class="ti ti-pencil"></i> {{ i18n.ts._drawRoom.postImage }}</MkButton>
 						<MkButton small @click="downloadImage()"><i class="ti ti-download"></i> {{ i18n.ts._drawRoom.downloadImage }}</MkButton>
 						<MkButton small @click="startSelecting"><i class="ti ti-crop"></i> {{ i18n.ts._drawRoom.selectArea }}</MkButton>
 						<!-- JUICE: 保存しないで終了した部屋を、削除される前なら部屋主が保存する設定に変えられる(チェックを入れ忘れたとき用) -->
