@@ -38,6 +38,22 @@ import { focusParent } from '@/utility/focus.js';
 export const openingWindowsCount = ref(0);
 
 export type ApiWithDialogCustomErrors = Record<string, { title?: string; text: string; }>;
+
+// JUICE: APIが返したエラーか。サーバーにつながらなかったときなどは、違うものが来る(utility/misskey-api.ts)
+function isApiError(err: unknown): err is Misskey.api.APIError {
+	return err != null && typeof err === 'object' && 'code' in err && typeof err.code === 'string';
+}
+
+// JUICE: APIのエラーではない失敗を、ダイアログに出す文にする
+function describeNonApiError(err: unknown): { title?: string; text: string; } {
+	// 送ったデータが大きすぎるときなどは、理由だけが文字列で返ってくる
+	if (typeof err === 'string') return { text: err };
+	// サーバーにつながらなかった(fetchの失敗)
+	if (err instanceof TypeError) return { text: i18n.ts.serverIsDead };
+	// サーバーの手前(リバースプロキシなど)が、エラーのページを返した(JSONとして読めない)
+	return { title: i18n.ts.gotInvalidResponseError, text: i18n.ts.gotInvalidResponseErrorDescription };
+}
+
 export const apiWithDialog = (<E extends keyof Misskey.Endpoints>(
 	endpoint: E,
 	data: Misskey.Endpoints[E]['req'],
@@ -45,7 +61,13 @@ export const apiWithDialog = (<E extends keyof Misskey.Endpoints>(
 	customErrors?: ApiWithDialogCustomErrors,
 ) => {
 	const promise = misskeyApi(endpoint, data, token);
-	promiseDialog(promise, null, async (err) => {
+	promiseDialog(promise, null, async (err: unknown) => {
+		// JUICE: APIのエラーでなければ、codeもidも無い。下の判定は例外になって何も出ないので、先に知らせて終わる
+		if (!isApiError(err)) {
+			alert({ type: 'error', ...describeNonApiError(err) });
+			return;
+		}
+
 		let title: string | undefined;
 		let text = err.message + '\n' + err.id;
 		if (err.code === 'INTERNAL_ERROR') {
