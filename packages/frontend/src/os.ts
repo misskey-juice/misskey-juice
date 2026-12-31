@@ -125,10 +125,12 @@ export function promiseDialog<T extends Promise<any>>(
 		showing.value = false;
 		if (onFailure) {
 			onFailure(err);
-		} else {
+		} else if (err != null) {
+			// JUICE: 理由を付けずに失敗したもの(utility/drive.tsのuploadFileなど)は、失敗した側がもう知らせているので、重ねて出さない。
+			// 理由がErrorやAPIのエラーのときは、そのまま渡すと何も書いていないダイアログになるので、文にする
 			alert({
 				type: 'error',
-				text: err,
+				text: typeof err === 'string' ? err : [err.message, err.id].filter(x => x != null).join('\n'),
 			});
 		}
 	});
