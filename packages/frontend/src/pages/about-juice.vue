@@ -285,6 +285,7 @@ const features = [
 	{ icon: 'ti ti-input-search', text: i18n.ts._aboutJuice._features.webSearch },
 	{ icon: 'ti ti-device-tv', text: i18n.ts._aboutJuice._features.channelFederation },
 	{ icon: 'ti ti-cat', text: i18n.ts._aboutJuice._features.mascot },
+	{ icon: 'ti ti-friends', text: i18n.ts._aboutJuice._features.mutualOnly },
 ];
 
 // JUICE: この一覧に載っている機能が、どういう経路で実装されたかをざっくり示す

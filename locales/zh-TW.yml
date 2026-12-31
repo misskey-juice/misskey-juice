@@ -2481,6 +2481,7 @@ _aboutJuice:
     webSearch: "可在時間軸上方或小工具中放置網頁搜尋框（使用與 MFM「○○ 搜尋」相同的搜尋引擎）"
     channelFederation: "為頻道設定聯合用主題標籤（#juice_channel_○○）後，可以將該頻道的貼文公開聯合"
     mascot: "在設定的 JUICE 中開啟後，吉祥物（nyanpuppu）會在畫面上四處走動"
+    mutualOnly: "可見性「僅互相追隨」（僅對發文時互相追隨的人公開，互相追隨的人在其他伺服器上也能收到）"
   route: "實作的途徑"
   _route:
     base: "上游 Misskey"

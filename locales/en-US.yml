@@ -3812,6 +3812,7 @@ _aboutJuice:
     webSearch: "Web search box above the timeline or as a widget (uses the same search engine as MFM \"... search\")"
     channelFederation: "Set a federation hashtag (#juice_channel_...) on a channel to federate its notes publicly"
     mascot: "Turn on a mascot (nyanpuppu) that wanders around the screen, from the JUICE settings"
+    mutualOnly: "\"Mutuals only\" visibility (visible only to people you mutually follow at the time of posting, including mutuals on other servers)"
   _route:
     additional: "Additional implementation beyond the roadmap"
     additionalDesc: "Added to address issues found while implementing the roadmap, and features inspired by other forks such as CherryPick and misskey-tempura (e.g. the nickname feature, failed sign-in notification)"

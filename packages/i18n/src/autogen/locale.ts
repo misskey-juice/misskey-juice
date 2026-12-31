@@ -9639,6 +9639,10 @@ export interface Locale extends ILocale {
              * 設定のJUICEでオンにすると、画面の上をマスコット(にゃんぷっぷー)が動き回る
              */
             "mascot": string;
+            /**
+             * 公開範囲「相互のみ」(投稿した時点で相互フォローの人だけに公開する。相互フォローなら、ほかのサーバーの人にも届く)
+             */
+            "mutualOnly": string;
         };
         /**
          * どういう経路で実装されたか

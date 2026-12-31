@@ -3813,6 +3813,7 @@ _aboutJuice:
     webSearch: "웹 검색창을 타임라인 위나 위젯으로 둘 수 있음(MFM 「○○ 검색」과 같은 검색 엔진 사용)"
     channelFederation: "채널에 연합용 해시태그(#juice_channel_○○)를 설정하면 그 채널의 노트를 공개로 연합할 수 있음"
     mascot: "설정의 JUICE에서 켜면, 화면 위를 마스코트(nyanpuppu)가 돌아다님"
+    mutualOnly: "공개 범위 「맞팔로우만」(게시 시점에 서로 팔로우하는 사람에게만 공개. 맞팔로우라면 다른 서버의 사람에게도 전달됨)"
   _route:
     additional: "로드맵 외 추가 구현"
     additionalDesc: "로드맵 구현 과정에서 발견된 문제 대응, CherryPick·misskey-tempura 등 다른 포크를 참고한 기능(닉네임 기능, 로그인 실패 알림 등) 추가"
