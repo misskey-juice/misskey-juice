@@ -1093,3 +1093,16 @@ describe('MkPostForm: 「相互のみ」を覚えているときに返信する�
 		expect(await reply({ ...mine, visibility: 'specified', visibleUserIds: ['carol'] })).toMatchObject({ visibility: 'specified', isMutualOnly: false, visibleUserIds: ['carol'] });
 	});
 });
+
+test('MkPostForm: 書きかけを出さない投稿フォーム(共有のページなど)から投稿しても、保存してあった書きかけは消えない', async () => {
+	miLocalStorage.setItem('drafts', JSON.stringify({ 'note:me': writing }));
+	const shared = await mountForm({ instant: true });
+	expect((await shared.post('shared')).text).toBe('shared');
+	expect(storedDrafts()).toEqual({ 'note:me': writing });
+	cleanup();
+
+	// ふつうの投稿フォームは、出した書きかけを投稿するので、投稿したら消える
+	const form = await mountForm();
+	expect((await form.post()).text).toBe('unfinished');
+	expect(storedDrafts()).toEqual({});
+});
